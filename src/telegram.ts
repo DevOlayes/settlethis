@@ -34,6 +34,8 @@ interface TelegramWebApp {
   requestSafeArea?(): void;
   requestContentSafeArea?(): void;
   openTelegramLink?(url: string): void;
+  shareToStory?(mediaUrl:string,params?:{text?:string;widget_link?:{url:string;name?:string}}):void;
+  shareMessage?(messageId:string,callback?:(sent:boolean)=>void):void;
   BackButton?: { show(): void; hide(): void; onClick(callback: () => void): void; offClick(callback: () => void): void };
 }
 declare global {
