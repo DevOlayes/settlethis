@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ErrorInfo, type ReactNode } from "react";
-import { TonConnect, type Wallet } from "@tonconnect/sdk";
+import { TonConnect, type Wallet as TonConnectWallet } from "@tonconnect/sdk";
 import { TonConnectUI } from "@tonconnect/ui";
 import { SoccerBall, User, Search, Coins, Gift, Gamepad, Trophy, TaskList, UserPlus, Wallet } from "iconoir-react";
 import BrandMark from "./BrandMark";
@@ -190,9 +190,9 @@ const refreshTasks=()=>{const initData=window.Telegram?.WebApp?.initData;if(!tel
       await connector.restoreConnection();
       connector.setConnectionNetwork("-239");
       if(connector.connected)await connector.disconnect();
-      const wallet=await new Promise<Wallet>((resolve,reject)=>{
+      const wallet=await new Promise<TonConnectWallet>((resolve,reject)=>{
         let settled=false;
-        const finish=(error?:unknown,value?:Wallet)=>{
+        const finish=(error?:unknown,value?:TonConnectWallet)=>{
           if(settled)return;
           settled=true;
           window.clearTimeout(timeout);
