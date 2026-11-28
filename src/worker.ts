@@ -328,6 +328,7 @@ if(path==="/api/game-presence"&&request.method==="POST"){const user=await authen
    const encodedCaption=request.headers.get("x-share-caption")||"";let caption="";try{caption=decodeURIComponent(encodedCaption);}catch{return json({error:"The share caption is invalid."},400);}
    caption=caption.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g," ").replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim().slice(0,1000);
    if(!caption)return json({error:"A share caption is required."},400);
+   let challengeUrl="";try{challengeUrl=decodeURIComponent(request.headers.get("x-share-challenge-url")||"");const challengeLink=new URL(challengeUrl);if(challengeLink.protocol!=="https:"||!["t.me","sethis.online"].includes(challengeLink.hostname)||challengeLink.username||challengeLink.password||challengeUrl.length>2048)throw new Error("Invalid challenge URL.");}catch{return json({error:"The challenge link is invalid."},400);}
    await env.DB.prepare("CREATE TABLE IF NOT EXISTS runner_share_cards (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,image_data BLOB NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL)").run();
    const now=Math.floor(Date.now()/1000),recent=await env.DB.prepare("SELECT COUNT(*) AS total FROM runner_share_cards WHERE user_id=? AND created_at>?").bind(telegramId,now-3600).first<{total:number}>();
    if(Number(recent?.total||0)>=12)return json({error:"You have prepared several share cards recently. Please try again later."},429);
@@ -336,7 +337,7 @@ if(path==="/api/game-presence"&&request.method==="POST"){const user=await authen
    await env.DB.prepare("INSERT INTO runner_share_cards(id,user_id,image_data,created_at,expires_at) VALUES(?,?,?,?,?)").bind(token,telegramId,imageBytes,now,now+86400).run();
    const mediaUrl="https://sethis.online/api/runner/share-card/"+token;
    try{
-    const prepared=await telegramBotCall(env,"savePreparedInlineMessage",{user_id:Number(telegramId),result:{type:"photo",id:"runner_"+token,photo_url:mediaUrl,thumbnail_url:mediaUrl,photo_width:1200,photo_height:675,title:"SETHIS Football Runner scorecard",description:"A Football Runner scorecard and challenge",caption},allow_user_chats:true,allow_group_chats:true,allow_channel_chats:true}) as {id?:string;expiration_date?:number};
+    const prepared=await telegramBotCall(env,"savePreparedInlineMessage",{user_id:Number(telegramId),result:{type:"photo",id:"runner_"+token,photo_url:mediaUrl,thumbnail_url:mediaUrl,photo_width:1200,photo_height:675,title:"SETHIS Football Runner scorecard",description:"A Football Runner scorecard and challenge",caption,reply_markup:{inline_keyboard:[[{text:"⚽ PLAY & BEAT MY SCORE",url:challengeUrl}]]}},allow_user_chats:true,allow_group_chats:true,allow_channel_chats:true}) as {id?:string;expiration_date?:number};
     if(!prepared?.id)throw new Error("Telegram did not return a prepared share message.");
     return json({media_url:mediaUrl,prepared_message_id:prepared.id,expires_at:prepared.expiration_date||now+86400});
    }catch(error){await env.DB.prepare("DELETE FROM runner_share_cards WHERE id=?").bind(token).run();throw error;}
