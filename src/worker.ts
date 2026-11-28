@@ -342,11 +342,11 @@ if(path==="/api/game-presence"&&request.method==="POST"){const user=await authen
    }catch(error){await env.DB.prepare("DELETE FROM runner_share_cards WHERE id=?").bind(token).run();throw error;}
   }catch(error){console.error("runner_share_card_prepare_failed",error instanceof Error?error.message:String(error));return json({error:error instanceof Error?error.message:"The scorecard could not be prepared for Telegram sharing."},503);}
  }
- const runnerShareImage=path.match(/^\\/api\\/runner\\/share-card\\/([a-f0-9]{32})$/i);
- if(runnerShareImage&&request.method==="GET"){
+ const runnerShareImageToken=path.startsWith("/api/runner/share-card/")?path.slice("/api/runner/share-card/".length):"";
+ if(/^[a-f0-9]{32}$/i.test(runnerShareImageToken)&&request.method==="GET"){
   try{
    await env.DB.prepare("CREATE TABLE IF NOT EXISTS runner_share_cards (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,image_data BLOB NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL)").run();
-   const row=await env.DB.prepare("SELECT image_data,expires_at FROM runner_share_cards WHERE id=?").bind(runnerShareImage[1]).first<{image_data:ArrayBuffer;expires_at:number}>();
+   const row=await env.DB.prepare("SELECT image_data,expires_at FROM runner_share_cards WHERE id=?").bind(runnerShareImageToken).first<{image_data:ArrayBuffer;expires_at:number}>();
    if(!row||Number(row.expires_at)<Math.floor(Date.now()/1000))return new Response("Not found",{status:404});
    return new Response(row.image_data,{status:200,headers:{"content-type":"image/jpeg","content-length":String(row.image_data.byteLength),"cache-control":"public, max-age=3600, s-maxage=86400","x-content-type-options":"nosniff","cross-origin-resource-policy":"cross-origin"}});
   }catch{return new Response("Not found",{status:404});}
