@@ -90,7 +90,7 @@ type AdStatus={configured:boolean;ads_today:number;daily_limit:number;remaining_
 type MyPoolPosition = {pool_id:string;title:string;prize_amount:number;minimum_stake_ct:number;duration_days:number;pool_status:string;side_a_label:string;side_b_label:string;winner_side:string|null;verdict:string|null;settled_at:string|null;side:"A"|"B";stake_ct:number;position_status:string;joined_at:string};
 function lineupNames(raw?:string|null){if(!raw)return [];try{const data=JSON.parse(raw);return Array.isArray(data)?data.map((p:unknown)=>typeof p==="string"?p:typeof p==="object"&&p!==null&&"name" in p?String((p as {name:unknown}).name):"").filter(Boolean):[];}catch{return [];}}
 function MarketSplit({a,b,unit="people",aLabel="SIDE A",bLabel="SIDE B"}:{a:number;b:number;unit?:string;aLabel?:string;bLabel?:string}) { const total=a+b; const pa=total?Math.round(a/total*100):0; const pb=total?100-pa:0; return <div className="market-split"><div className="market-split-head"><b>CROWD POSITION</b><span>{total?total.toLocaleString()+" "+unit:"No positions yet"}</span></div>{total>0?<><div className="market-split-bar"><span style={{width:pa+"%"}}/><i style={{width:pb+"%"}}/></div><div className="market-split-values"><b>{aLabel} <strong>{pa}%</strong></b><b>{bLabel} <strong>{pb}%</strong></b></div></>:<div className="market-empty">Be the first to take a position.</div>}</div>; }
-// Telegram Money requires a packed tonconnect startapp link and an explicit TMA return URL.
+// Telegram Money uses its packed tonconnect startapp link and the Mini App return URL.
 function withTelegramWalletReturn(link:string,returnUrl:string):string{
   const url=new URL(link);
   const startapp=url.searchParams.get("startapp");
