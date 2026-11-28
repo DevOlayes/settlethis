@@ -326,7 +326,7 @@ if(path==="/api/game-presence"&&request.method==="POST"){const user=await authen
    const declared=Number(request.headers.get("content-length")||0);if(declared>1400000)return json({error:"The share image is too large. Please try sharing again."},413);
    const imageBytes=new Uint8Array(await request.arrayBuffer());if(!imageBytes.length||imageBytes.length>1400000)return json({error:"The share image is empty or too large."},413);
    const encodedCaption=request.headers.get("x-share-caption")||"";let caption="";try{caption=decodeURIComponent(encodedCaption);}catch{return json({error:"The share caption is invalid."},400);}
-   caption=caption.replace(/[\\u0000-\\u001f\\u007f]/g," ").replace(/\\s+/g," ").trim().slice(0,1000);
+   caption=caption.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g," ").replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim().slice(0,1000);
    if(!caption)return json({error:"A share caption is required."},400);
    await env.DB.prepare("CREATE TABLE IF NOT EXISTS runner_share_cards (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,image_data BLOB NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL)").run();
    const now=Math.floor(Date.now()/1000),recent=await env.DB.prepare("SELECT COUNT(*) AS total FROM runner_share_cards WHERE user_id=? AND created_at>?").bind(telegramId,now-3600).first<{total:number}>();
