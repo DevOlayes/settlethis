@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { Cell, loadStateInit, contractAddress } from "@ton/core";
 import { allocatePoolPrize } from "./settlement";
 import { checkinSummary, lagosDate } from "./checkin";
@@ -39,7 +40,7 @@ const STANDARD_WALLET_CODE_LAYOUTS:Record<string,"v1v2"|"v3v4"|"v5">={
 };
 function inspectTonWalletStateInit(address:string,stateInitB64:string):{publicKeyHex:string|null;codeHash:string}{
  const boc=Uint8Array.from(atob(stateInitB64),c=>c.charCodeAt(0));
- const roots=Cell.fromBoc(boc);
+ const roots=Cell.fromBoc(Buffer.from(boc));
  if(roots.length!==1)throw new Error("TON wallet StateInit must contain exactly one root cell.");
  const stateInit=loadStateInit(roots[0].beginParse());
  if(!stateInit.code||!stateInit.data)throw new Error("TON wallet StateInit is missing code or data.");
