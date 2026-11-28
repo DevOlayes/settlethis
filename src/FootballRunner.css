@@ -1359,3 +1359,42 @@
 .runner-ad-bonus-card button{flex:0 0 auto;min-width:104px;min-height:38px;padding:0 10px;border:1px solid #ffd0a0;border-radius:8px;background:linear-gradient(110deg,#f4a28d,#e98272);color:#261c31;font:950 8px/1.1 Manrope,Arial,sans-serif;letter-spacing:.04em}
 .runner-ad-bonus-card button:disabled{opacity:.58;cursor:default}
 @media(max-width:360px){.runner-ad-bonus-card{gap:7px;padding:8px}.runner-ad-bonus-card button{min-width:88px;font-size:7px}.runner-ad-bonus-card strong{font-size:18px}}
+
+/* Compact native Telegram scorecard sharing */
+.runner-share-compact-button{
+  width:min(100%,390px);min-height:43px;margin:8px auto 10px;padding:11px 16px;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  border:1px solid #ffd0a088;border-radius:10px;
+  background:linear-gradient(105deg,#f3a18a,#e98272 60%,#d96e66);
+  color:#241824;font:900 10px/1 Manrope,sans-serif;letter-spacing:.12em;
+  box-shadow:0 8px 20px #e9827225;cursor:pointer;
+}
+.runner-share-compact-button svg{width:17px;height:17px;flex:0 0 17px}
+.runner-share-compact-button:disabled{opacity:.62;cursor:wait}
+.runner-share-compact-button:active:not(:disabled){transform:translateY(1px);filter:brightness(1.06)}
+.runner-share-dialog-backdrop{
+  position:fixed;z-index:1000;inset:0;display:flex;align-items:flex-end;justify-content:center;
+  padding:16px;background:#050711c9;backdrop-filter:blur(8px);
+}
+.runner-share-dialog{
+  position:relative;width:min(100%,420px);padding:24px 20px 20px;
+  border:1px solid #76505c;border-radius:20px 20px 15px 15px;
+  background:radial-gradient(ellipse at 100% 0%,#653d4b66,transparent 45%),linear-gradient(150deg,#251b30,#171522 70%);
+  box-shadow:0 24px 80px #000b;text-align:left;
+}
+.runner-share-dialog .runner-overline{color:#f3a18a;font-size:8px;letter-spacing:.16em}
+.runner-share-dialog h2{margin:8px 34px 7px 0;color:#fff;font:900 23px/1.1 Manrope,sans-serif;letter-spacing:-.04em}
+.runner-share-dialog p{margin:0 0 18px;color:#d7cbd4;font-size:11px;line-height:1.55}
+.runner-share-dialog>button:not(.runner-share-dialog-close){
+  width:100%;min-height:44px;margin-top:9px;padding:11px 14px;border:1px solid #ffd0a0;
+  border-radius:10px;background:linear-gradient(105deg,#f3a18a,#e98272 60%,#d96e66);
+  color:#241824;font:900 9px Manrope,sans-serif;letter-spacing:.1em;
+}
+.runner-share-dialog>button.runner-share-dialog-secondary{border-color:#665066;background:#30253a;color:#fff}
+.runner-share-dialog>button:disabled{opacity:.5}
+.runner-share-dialog>small{display:block;margin-top:12px;color:#f3b49d;font-size:9px;text-align:center}
+.runner-share-dialog-close{
+  position:absolute;top:13px;right:13px;width:32px;height:32px;border:1px solid #ffffff20;
+  border-radius:50%;background:#ffffff0a;color:#fff;font-size:22px;line-height:1;
+}
+@media(min-width:600px){.runner-share-dialog-backdrop{align-items:center}.runner-share-dialog{border-radius:18px}}
