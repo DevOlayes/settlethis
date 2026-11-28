@@ -1,27 +1,25 @@
 [
   {
-    "app_name": "telegram",
-    "name": "Telegram",
-    "image": "https://raw.githubusercontent.com/ton-connect/wallets-list/main/assets/telegram.png",
-    "about_url": "https://telegram.org",
-    "universal_url": "https://t.me/sendgrams",
-    "deepLink": "tg://sendgrams",
+    "app_name": "gramwallet",
+    "name": "Gram Wallet",
+    "image": "https://static.gramwallet.io/gramwallet/icon-288.png",
+    "about_url": "https://gramwallet.io/?utm_source=tc",
+    "universal_url": "https://connect.gramwallet.io",
+    "deepLink": "gramwallet-tc://",
     "bridge": [
       {
         "type": "js",
-        "key": "telegram"
+        "key": "gramwallet"
       },
       {
         "type": "sse",
-        "url": "https://tonbridge.telegram.org"
+        "url": "https://tonconnectbridge.mytonwallet.org/bridge/"
       }
     ],
     "platforms": [
       "ios",
       "android",
-      "macos",
-      "windows",
-      "linux"
+      "chrome"
     ],
     "features": [
       {
@@ -113,79 +111,6 @@
         "name": "SendTransaction",
         "maxMessages": 255,
         "extraCurrencySupported": false
-      },
-      {
-        "name": "SignData",
-        "types": [
-          "text",
-          "binary",
-          "cell"
-        ]
-      }
-    ]
-  },
-  {
-    "app_name": "gramwallet",
-    "name": "Gram Wallet",
-    "image": "https://static.gramwallet.io/gramwallet/icon-288.png",
-    "about_url": "https://gramwallet.io/?utm_source=tc",
-    "universal_url": "https://connect.gramwallet.io",
-    "deepLink": "gramwallet-tc://",
-    "bridge": [
-      {
-        "type": "js",
-        "key": "gramwallet"
-      },
-      {
-        "type": "sse",
-        "url": "https://tonconnectbridge.mytonwallet.org/bridge/"
-      }
-    ],
-    "platforms": [
-      "ios",
-      "android",
-      "chrome"
-    ],
-    "features": [
-      {
-        "name": "SendTransaction",
-        "maxMessages": 255,
-        "extraCurrencySupported": false
-      },
-      {
-        "name": "SignData",
-        "types": [
-          "text",
-          "binary",
-          "cell"
-        ]
-      }
-    ]
-  },
-  {
-    "app_name": "telegram-wallet",
-    "name": "Walt (ex. Wallet)",
-    "image": "https://wallet.tg/images/logo-288.png",
-    "about_url": "https://walt.io/",
-    "universal_url": "https://t.me/walt?attach=wallet",
-    "bridge": [
-      {
-        "type": "sse",
-        "url": "https://walletbot.me/tonconnect-bridge/bridge"
-      }
-    ],
-    "platforms": [
-      "ios",
-      "android",
-      "macos",
-      "windows",
-      "linux"
-    ],
-    "features": [
-      {
-        "name": "SendTransaction",
-        "maxMessages": 255,
-        "extraCurrencySupported": true
       },
       {
         "name": "SignData",
