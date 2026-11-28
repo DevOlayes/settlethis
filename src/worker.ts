@@ -337,6 +337,7 @@ if(path==="/api/game-presence"&&request.method==="POST"){const user=await authen
    await env.DB.prepare("INSERT INTO runner_share_cards(id,user_id,image_data,created_at,expires_at) VALUES(?,?,?,?,?)").bind(token,telegramId,imageBytes,now,now+86400).run();
    const mediaUrl="https://sethis.online/api/runner/share-card/"+token;
    try{
+    await telegramBotCall(env,"setMySettings",{supports_inline_queries:true});
     const prepared=await telegramBotCall(env,"savePreparedInlineMessage",{user_id:Number(telegramId),result:{type:"photo",id:"runner_"+token,photo_url:mediaUrl,thumbnail_url:mediaUrl,photo_width:1200,photo_height:675,title:"SETHIS Football Runner scorecard",description:"A Football Runner scorecard and challenge",caption,reply_markup:{inline_keyboard:[[{text:"⚽ PLAY & BEAT MY SCORE",url:challengeUrl}]]}},allow_user_chats:true,allow_group_chats:true,allow_channel_chats:true}) as {id?:string;expiration_date?:number};
     if(!prepared?.id)throw new Error("Telegram did not return a prepared share message.");
     return json({media_url:mediaUrl,prepared_message_id:prepared.id,expires_at:prepared.expiration_date||now+86400});
