@@ -75,7 +75,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
   const [botUsername,setBotUsername]=useState("");
   const [runnerAccessUnlocked,setRunnerAccessUnlocked]=useState(false);
   const [shareCard,setShareCard] = useState<File|null>(null);
-  const [preparedRunnerShare,setPreparedRunnerShare]=useState<{mediaUrl:string;preparedMessageId:string;caption:string;storyCaption:string;challengeUrl:string}|null>(null);
+  const [preparedRunnerShare,setPreparedRunnerShare]=useState<{mediaUrl:string;preparedMessageId:string;caption:string;storyCaption:string;challengeUrl:string;expiresAt:number}|null>(null);
   const [sharePreparing,setSharePreparing]=useState(false);
   const [shareDialogOpen,setShareDialogOpen]=useState(false);
   const [tutorialOpen,setTutorialOpen]=useState(false);
@@ -105,7 +105,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
       const upload=await fetch("/api/runner/share-card",{method:"POST",headers:{"content-type":"image/jpeg","x-telegram-init-data":initData,"x-share-caption":encodeURIComponent(caption),"x-share-challenge-url":encodeURIComponent(challengeUrl)},body:shareCard,cache:"no-store"});
       const data=await upload.json();
       if(!upload.ok||typeof data.media_url!=="string"||typeof data.prepared_message_id!=="string")throw new Error(data.error||"Your scorecard could not be prepared for Telegram.");
-      if(!cancelled)setPreparedRunnerShare({mediaUrl:data.media_url,preparedMessageId:data.prepared_message_id,caption,storyCaption,challengeUrl});
+      if(!cancelled)setPreparedRunnerShare({mediaUrl:data.media_url,preparedMessageId:data.prepared_message_id,caption,storyCaption,challengeUrl,expiresAt:Number(data.expires_at)||Math.floor(Date.now()/1000)+600});
     })().catch(error=>{if(!cancelled)setShareStatus(error instanceof Error?error.message:"Your scorecard could not be prepared for sharing.");}).finally(()=>{if(!cancelled)setSharePreparing(false);});
     return()=>{cancelled=true;};
   },[summary?.points,summary?.distance,summary?.balls,shareCard,preview,initData,botUsername,telegramUser?.username,telegramUser?.first_name]);
@@ -380,11 +380,24 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
     }
     void shareScoreFallback();
   };
-  const shareScoreAsMessage=()=>{
-    if(!preparedRunnerShare){if(shareCard&&!sharePreparing){void shareScoreFallback();return;}setShareStatus("Your scorecard is still being prepared. Please try again in a moment.");return;}
+  const shareScoreAsMessage=async()=>{
+    let prepared=preparedRunnerShare;
+    if(!prepared){if(shareCard&&!sharePreparing){void shareScoreFallback();return;}setShareStatus("Your scorecard is still being prepared. Please try again in a moment.");return;}
+    if(prepared.expiresAt<=Math.floor(Date.now()/1000)+20){
+      if(!shareCard||!initData){void shareScoreFallback();return;}
+      setSharePreparing(true);
+      try{
+        const refreshed=await fetch("/api/runner/share-card",{method:"POST",headers:{"content-type":"image/jpeg","x-telegram-init-data":initData,"x-share-caption":encodeURIComponent(prepared.caption),"x-share-challenge-url":encodeURIComponent(prepared.challengeUrl)},body:shareCard,cache:"no-store"});
+        const data=await refreshed.json();
+        if(!refreshed.ok||typeof data.media_url!=="string"||typeof data.prepared_message_id!=="string")throw new Error(data.error||"Your Telegram share link expired and could not be refreshed.");
+        prepared={...prepared,mediaUrl:data.media_url,preparedMessageId:data.prepared_message_id,expiresAt:Number(data.expires_at)||Math.floor(Date.now()/1000)+600};
+        setPreparedRunnerShare(prepared);
+      }catch(error){setShareStatus(error instanceof Error?error.message:"Your Telegram share link could not be refreshed.");return;}
+      finally{setSharePreparing(false);}
+    }
     const webApp=window.Telegram?.WebApp;
     if(webApp?.shareMessage){
-      webApp.shareMessage(preparedRunnerShare.preparedMessageId,(sent)=>{setShareStatus(sent?"Your scorecard was shared successfully.":"The scorecard was not sent.");});
+      webApp.shareMessage(prepared.preparedMessageId,(sent)=>{setShareStatus(sent?"Your scorecard was shared successfully.":"The scorecard was not sent.");});
       setShareDialogOpen(false);return;
     }
     void shareScoreFallback();
