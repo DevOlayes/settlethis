@@ -99,10 +99,10 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
       const playerName=telegramUser?.username?"@"+telegramUser.username:telegramUser?.first_name||"A SETHIS player";
       let inviteLink="";
       try{const referralResponse=await fetch("/api/referrals",{headers:{"x-telegram-init-data":initData},cache:"no-store"});const referralData=await referralResponse.json();if(referralResponse.ok&&typeof referralData.invite_link==="string")inviteLink=referralData.invite_link;}catch{}
-      const caption="🏆 "+playerName+" scored "+summary.points.toLocaleString()+" points in SETHIS Football Runner ("+summary.distance.toLocaleString()+" m · "+summary.balls.toLocaleString()+" footballs).\n\nCan you beat this run? Play here: "+challengeUrl+(inviteLink?"\n\nJoin with my personal invite link: "+inviteLink:"");
+      const caption="🏆 "+playerName.slice(0,28)+" scored "+summary.points.toLocaleString()+" pts in SETHIS Football Runner. Can you beat this run?"+(inviteLink?"\n\nJoin SETHIS with my invite link: "+inviteLink:"");
       const storyBase="🏆 "+playerName+" scored "+summary.points.toLocaleString()+" pts in SETHIS Football Runner. Can you beat this run?";
       const storyCaption=inviteLink&&storyBase.length+inviteLink.length+1<=200?storyBase+" "+inviteLink:storyBase;
-      const upload=await fetch("/api/runner/share-card",{method:"POST",headers:{"content-type":"image/jpeg","x-telegram-init-data":initData,"x-share-caption":encodeURIComponent(caption)},body:shareCard,cache:"no-store"});
+      const upload=await fetch("/api/runner/share-card",{method:"POST",headers:{"content-type":"image/jpeg","x-telegram-init-data":initData,"x-share-caption":encodeURIComponent(caption),"x-share-challenge-url":encodeURIComponent(challengeUrl)},body:shareCard,cache:"no-store"});
       const data=await upload.json();
       if(!upload.ok||typeof data.media_url!=="string"||typeof data.prepared_message_id!=="string")throw new Error(data.error||"Your scorecard could not be prepared for Telegram.");
       if(!cancelled)setPreparedRunnerShare({mediaUrl:data.media_url,preparedMessageId:data.prepared_message_id,caption,storyCaption,challengeUrl});
