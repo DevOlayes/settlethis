@@ -35,8 +35,8 @@ async function createRunnerShareCard(summary:RunnerSummary,playerName:string,ava
   ctx.fillStyle="#f8fafc";ctx.font="900 34px Manrope, Arial";ctx.fillText(summary.balls.toLocaleString(),930,490);ctx.fillStyle="#e5c9c6";ctx.font="800 18px Manrope, Arial";ctx.fillText("FOOTBALLS",934,523);
   ctx.fillStyle="#f39a85";ctx.font="900 25px Manrope, Arial";ctx.fillText("CAN YOU BEAT ME?",680,580);
   ctx.fillStyle="#f3e4e8";ctx.font="700 17px Manrope, Arial";ctx.fillText("OPEN THE INVITE AND CHALLENGE LINKS TO JOIN & PLAY",94,586);
-  const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("The challenge image could not be generated.")),"image/png",.94));
-  return new File([blob],"sethis-football-run-challenge.png",{type:"image/png"});
+  const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("The challenge image could not be generated.")),"image/jpeg",.9));
+  return new File([blob],"sethis-football-run-challenge.jpg",{type:"image/jpeg"});
 }
 
 const EMPTY_HUD: RunnerHud = { distance: 0, points: 0, balls: 0, speed: 1 };
@@ -75,6 +75,9 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
   const [botUsername,setBotUsername]=useState("");
   const [runnerAccessUnlocked,setRunnerAccessUnlocked]=useState(false);
   const [shareCard,setShareCard] = useState<File|null>(null);
+  const [preparedRunnerShare,setPreparedRunnerShare]=useState<{mediaUrl:string;preparedMessageId:string;caption:string;storyCaption:string;challengeUrl:string}|null>(null);
+  const [sharePreparing,setSharePreparing]=useState(false);
+  const [shareDialogOpen,setShareDialogOpen]=useState(false);
   const [tutorialOpen,setTutorialOpen]=useState(false);
   const [tutorialStep,setTutorialStep]=useState(0);
   const [tutorialComplete,setTutorialComplete]=useState(()=>{try{return window.localStorage.getItem("sethis_runner_tutorial_v1")==="complete";}catch{return false;}});
@@ -86,7 +89,25 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
     const playerName=telegramUser?.username?"@"+telegramUser.username:telegramUser?.first_name||"A SETHIS player";
     void createRunnerShareCard(summary,playerName,telegramUser?.photo_url).then(file=>{if(!cancelled)setShareCard(file);}).catch(()=>{if(!cancelled)setShareCard(null);}).finally(()=>{if(!cancelled)setShareCardBusy(false);});
     return()=>{cancelled=true;};
-  },[summary?.points,summary?.distance,summary?.balls,summary?.sethis,preview,telegramUser?.username,telegramUser?.first_name,telegramUser?.photo_url]);
+  },[summary?.points,summary?.distance,summary?.balls,preview,telegramUser?.username,telegramUser?.first_name,telegramUser?.photo_url]);
+  useEffect(()=>{
+    if(!summary||preview||!shareCard||!initData){setPreparedRunnerShare(null);setSharePreparing(false);return;}
+    let cancelled=false;setPreparedRunnerShare(null);setSharePreparing(true);
+    void (async()=>{
+      const challenge=createRunnerChallenge({points:summary.points,distance:summary.distance,balls:summary.balls});
+      const challengeUrl=createRunnerChallengeUrl(challenge,botUsername);
+      const playerName=telegramUser?.username?"@"+telegramUser.username:telegramUser?.first_name||"A SETHIS player";
+      let inviteLink="";
+      try{const referralResponse=await fetch("/api/referrals",{headers:{"x-telegram-init-data":initData},cache:"no-store"});const referralData=await referralResponse.json();if(referralResponse.ok&&typeof referralData.invite_link==="string")inviteLink=referralData.invite_link;}catch{}
+      const caption="🏆 "+playerName+" scored "+summary.points.toLocaleString()+" points in SETHIS Football Runner ("+summary.distance.toLocaleString()+" m · "+summary.balls.toLocaleString()+" footballs).\n\nCan you beat this run? Play here: "+challengeUrl+(inviteLink?"\n\nJoin with my personal invite link: "+inviteLink:"");
+      const storyCaption="🏆 "+playerName+" scored "+summary.points.toLocaleString()+" points in SETHIS Football Runner. Can you beat this run?";
+      const upload=await fetch("/api/runner/share-card",{method:"POST",headers:{"content-type":"image/jpeg","x-telegram-init-data":initData,"x-share-caption":encodeURIComponent(caption)},body:shareCard,cache:"no-store"});
+      const data=await upload.json();
+      if(!upload.ok||typeof data.media_url!=="string"||typeof data.prepared_message_id!=="string")throw new Error(data.error||"Your scorecard could not be prepared for Telegram.");
+      if(!cancelled)setPreparedRunnerShare({mediaUrl:data.media_url,preparedMessageId:data.prepared_message_id,caption,storyCaption,challengeUrl});
+    })().catch(error=>{if(!cancelled)setShareStatus(error instanceof Error?error.message:"Your scorecard could not be prepared for sharing.");}).finally(()=>{if(!cancelled)setSharePreparing(false);});
+    return()=>{cancelled=true;};
+  },[summary?.points,summary?.distance,summary?.balls,shareCard,preview,initData,botUsername,telegramUser?.username,telegramUser?.first_name]);
   const [runAchievement, setRunAchievement] = useState<"first" | "record" | "standard">("standard");
   const activeRunIdRef = useRef<string | null>(null);
   const completedRunIdRef = useRef<string | null>(null);
@@ -342,49 +363,43 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
     } finally { setRunnerAdBusy(false); }
   };
 
-  const shareRun = async () => {
-    if (!summary || preview) return;
-    const challenge = createRunnerChallenge({ points: summary.points, distance: summary.distance, balls: summary.balls });
-    const challengeUrl = createRunnerChallengeUrl(challenge, botUsername);
-    const playerName = telegramUser?.username ? "@" + telegramUser.username : telegramUser?.first_name || "A SETHIS player";
-    let inviteLink = "";
-    try {
-      if (initData) {
-        const response = await fetch("/api/referrals", { headers: { "x-telegram-init-data": initData }, cache: "no-store" });
-        const data = await response.json();
-        if (response.ok && typeof data.invite_link === "string") inviteLink = data.invite_link;
-      }
-    } catch {
-      // Continue with the direct challenge link if referral lookup is unavailable.
+  const shareRun = () => {
+    if(!summary||preview)return;
+    setShareDialogOpen(true);
+    if(!preparedRunnerShare&&!sharePreparing)setShareStatus("Preparing your personalised scorecard…");
+  };
+  const shareScoreToStory=()=>{
+    if(!preparedRunnerShare){setShareStatus("Your scorecard is still being prepared. Please try again in a moment.");return;}
+    const webApp=window.Telegram?.WebApp;
+    if(webApp?.shareToStory){
+      const params:{text:string;widget_link?:{url:string;name:string}}={text:preparedRunnerShare.storyCaption};
+      if(telegramUser?.is_premium)params.widget_link={url:preparedRunnerShare.challengeUrl,name:"Play SETHIS"};
+      webApp.shareToStory(preparedRunnerShare.mediaUrl,params);
+      setShareDialogOpen(false);setShareStatus("Your scorecard is open in Telegram Stories. Review it and post when ready.");return;
     }
-    const message = "Think you can beat my score? Join Settle This now and take the challenge!\n\n" +
-      playerName + " scored " + summary.points.toLocaleString() + " points in SETHIS Football Runner (" +
-      summary.distance.toLocaleString() + " m · " + summary.balls.toLocaleString() + " footballs).\n\n" +
-      (inviteLink ? "Join SETHIS with my personal invite link: " + inviteLink + "\n\n" : "") +
-      "Open this exact challenge: " + challengeUrl;
-    const shareUrl = inviteLink || challengeUrl;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "SETHIS Football Runner challenge", text: message, url: shareUrl });
-        setShareStatus("Your challenge invitation is ready to share.");
-        return;
-      }
-      const telegramShare = "https://t.me/share/url?url=" + encodeURIComponent(shareUrl) + "&text=" + encodeURIComponent(message);
-      if (window.Telegram?.WebApp?.openTelegramLink) {
-        window.Telegram.WebApp.openTelegramLink(telegramShare);
-        setShareStatus("Your challenge invitation has been opened in Telegram.");
-        return;
-      }
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(message);
-        setShareStatus("Your challenge invitation has been copied.");
-      } else {
-        setShareStatus("Sharing is not supported on this device. Copy the challenge link: " + shareUrl);
-      }
-    } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") return;
-      setShareStatus(error instanceof Error ? error.message : "Could not share your challenge.");
+    void shareScoreFallback();
+  };
+  const shareScoreAsMessage=()=>{
+    if(!preparedRunnerShare){setShareStatus("Your scorecard is still being prepared. Please try again in a moment.");return;}
+    const webApp=window.Telegram?.WebApp;
+    if(webApp?.shareMessage){
+      webApp.shareMessage(preparedRunnerShare.preparedMessageId,(sent)=>{setShareStatus(sent?"Your scorecard was shared successfully.":"The scorecard was not sent.");});
+      setShareDialogOpen(false);return;
     }
+    void shareScoreFallback();
+  };
+  const shareScoreFallback=async()=>{
+    if(!shareCard)return;
+    try{
+      const text=preparedRunnerShare?.caption||"My SETHIS Football Runner scorecard. Can you beat my run?";
+      if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[shareCard]}))){
+        await navigator.share({files:[shareCard],title:"SETHIS Football Runner scorecard",text});
+        setShareDialogOpen(false);setShareStatus("Your scorecard is ready to share.");return;
+      }
+      const objectUrl=URL.createObjectURL(shareCard),anchor=document.createElement("a");anchor.href=objectUrl;anchor.download=shareCard.name;document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
+      if(navigator.share)await navigator.share({title:"SETHIS Football Runner scorecard",text});
+      setShareDialogOpen(false);setShareStatus("Your scorecard image has been downloaded. You can attach it to your message.");
+    }catch(error){if(error instanceof Error&&error.name==="AbortError")return;setShareStatus(error instanceof Error?error.message:"The scorecard could not be shared.");}
   };
   const pause = () => engineRef.current?.pause();
   const resume = () => {
@@ -547,15 +562,17 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
                   {!preview && <section className="runner-ad-bonus-card" aria-label="Optional SETHIS ad bonus"><div><small>OPTIONAL EXTRA REWARD</small><strong>+2 SETHIS</strong><span>Watch one rewarded ad to add a little extra to this completed run. Your normal reward is already safe.</span></div><button type="button" onClick={() => void watchRunnerAd("runner_run_sethis")} disabled={runnerAdBusy || runnerRunAdUsed || savingRun || !runnerAdStatusLoaded || runnerBonusAdsRemaining <= 0 || !runnerAdZone}>{runnerAdBusy ? "VERIFYING…" : runnerRunAdUsed ? "BONUS AD USED" : !runnerAdZone ? "AD UNAVAILABLE" : !runnerAdStatusLoaded ? "CHECKING…" : runnerBonusAdsRemaining <= 0 ? "DAILY LIMIT REACHED" : "▶  WATCH AD"}</button></section>}
                   {runnerAdMessage && phase === "over" && <p className="runner-ad-status" role="status">{runnerAdMessage}</p>}
                   <p>{preview ? "Practice run only · no account rewards." : savingRun ? "Saving your run…" : runSaveStatus || "Your run has been recorded."}</p>
-                  <button type="button" className="runner-share-trophy runner-share-card-button" aria-label="Share this Football Runner challenge" onClick={()=>void shareRun()} disabled={preview||savingRun}>
-                    <span className="runner-share-trophy-brand"><BrandMark className="runner-share-brand-mark" /><span>SETHIS FOOTBALL RUNNER</span><b>CHALLENGE</b></span>
-                    <span className="runner-share-trophy-stars">✦　★　✦</span>
-                    <small>{telegramUser?.username?"@"+telegramUser.username:telegramUser?.first_name||"MY RUN"} · MY RECORD</small>
-                    <strong>{summary.points.toLocaleString()}<em>PTS</em></strong>
-                    <span>{summary.distance.toLocaleString()} M DISTANCE · {summary.balls.toLocaleString()} FOOTBALLS</span>
-                    <b className="runner-share-dare">CAN YOU BEAT ME?</b>
-                    <span className="runner-share-card-cta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.7 10.6 6.6-4.2M8.7 13.4l6.6 4.2" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"/><circle cx="6" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.9"/><circle cx="18" cy="5" r="3" fill="none" stroke="currentColor" strokeWidth="1.9"/><circle cx="18" cy="19" r="3" fill="none" stroke="currentColor" strokeWidth="1.9"/></svg><b>SHARE THIS CHALLENGE</b><small>Challenge details · personal invite link</small></span>
+                  <button type="button" className="runner-share-compact-button" aria-label="Share your Football Runner scorecard" onClick={shareRun} disabled={preview||savingRun||sharePreparing||shareCardBusy}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m0 0L7 8m5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                    {sharePreparing||shareCardBusy?"PREPARING SCORECARD…":"SHARE WITH FRIENDS"}
                   </button>
+                  {shareDialogOpen&&<div className="runner-share-dialog-backdrop" onClick={()=>setShareDialogOpen(false)}><section className="runner-share-dialog" role="dialog" aria-modal="true" aria-labelledby="runner-share-dialog-title" onClick={event=>event.stopPropagation()}>
+                    <button type="button" className="runner-share-dialog-close" aria-label="Close share options" onClick={()=>setShareDialogOpen(false)}>×</button>
+                    <span className="runner-overline">SETHIS FOOTBALL RUNNER</span><h2 id="runner-share-dialog-title">Share your scorecard</h2><p>Your result is ready as an image with its caption and challenge link.</p>
+                    <button type="button" onClick={shareScoreToStory} disabled={sharePreparing||!preparedRunnerShare}>SHARE TO TELEGRAM STORY</button>
+                    <button type="button" className="runner-share-dialog-secondary" onClick={shareScoreAsMessage} disabled={sharePreparing||!preparedRunnerShare}>SEND AS PHOTO MESSAGE</button>
+                    {sharePreparing&&<small>Preparing your personalised image…</small>}
+                  </section></div>}
                   <div className="runner-result-actions">
                     <button onClick={requestStart} disabled={startBusy || savingRun}>{savingRun?"SAVING…":startBusy?"PREPARING…":"PLAY AGAIN"}</button>
                     <button className="runner-secondary" onClick={requestExit}>{preview ? "EXIT PREVIEW" : "EXIT TO GAMES"}</button>
