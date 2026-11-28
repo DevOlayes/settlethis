@@ -3758,6 +3758,14 @@ button:focus-visible,a:focus-visible{outline:2px solid #e98272;outline-offset:3p
 .sethis-withdraw-button span{font-size:13px;line-height:1}
 .sethis-withdraw-button:active{transform:scale(.97)}
 .withdrawal-info-modal{border:1px solid #31516b;background:radial-gradient(ellipse at 0 0,#27d7f21c,transparent 45%),linear-gradient(150deg,#172b42,#101b2c 65%,#0b1220)}
+.withdrawal-info-modal{position:relative;isolation:isolate;overflow:hidden}
+.withdrawal-modal-watermark{position:absolute;z-index:-1;right:-37px;top:92px;width:min(72%,270px);height:270px;color:#27d7f2;opacity:.105;pointer-events:none;transform:rotate(-9deg)}
+.withdrawal-modal-watermark svg{display:block;width:100%;height:100%;filter:drop-shadow(0 8px 24px #27d7f21c)}
+.withdrawal-modal-brand,.withdrawal-info-modal>.eyebrow,.withdrawal-info-modal h2,.withdrawal-info-modal>p,.withdrawal-balance-note,.withdrawal-info-modal>.primary-wide{position:relative;z-index:1}
+.withdrawal-coming-soon{position:relative;z-index:1;display:flex;align-items:center;gap:9px;width:max-content;margin:3px 0 13px;padding:9px 13px;border:1px solid #27d7f288;border-radius:8px;background:linear-gradient(105deg,#123b50f2,#123044ef);box-shadow:0 0 22px #27d7f21c,inset 0 1px #ffffff16;color:#6ceaff;font:900 12px/1 Manrope,sans-serif;letter-spacing:.16em}
+.withdrawal-coming-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#27d7f2;box-shadow:0 0 0 4px #27d7f222,0 0 12px #27d7f2}
+.withdrawal-info-modal h2{max-width:290px}
+@media(max-width:390px){.withdrawal-modal-watermark{right:-55px;top:105px;width:75%;opacity:.09}.withdrawal-coming-soon{font-size:11px;padding:8px 11px}}
 .withdrawal-modal-brand{display:flex;align-items:center;justify-content:space-between;margin:0 0 17px}
 .withdrawal-modal-brand>svg{width:42px;height:34px;filter:drop-shadow(0 3px 8px #0005)}
 .withdrawal-modal-brand>svg path{fill:#E98272}
