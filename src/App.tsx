@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ErrorInfo, type ReactNode } from "react";
-import { TonConnect } from "@tonconnect/sdk";
+import { TonConnect, type Wallet } from "@tonconnect/sdk";
 import { TonConnectUI } from "@tonconnect/ui";
 import { SoccerBall, User, Search, Coins, Gift, Gamepad, Trophy, TaskList, UserPlus, Wallet } from "iconoir-react";
 import BrandMark from "./BrandMark";
@@ -166,8 +166,9 @@ const refreshTasks=()=>{const initData=window.Telegram?.WebApp?.initData;if(!tel
   const connectGramWallet=async()=>{
     const initData=window.Telegram?.WebApp?.initData;
     const webApp=window.Telegram?.WebApp;
+    const openTelegramLink=webApp?.openTelegramLink?.bind(webApp);
     if(!telegramUser||!initData||gramWalletBusy)return;
-    if(!webApp?.openTelegramLink){showNotice("Open Settle This inside the Telegram app to connect Telegram Wallet.");return;}
+    if(!openTelegramLink){showNotice("Open Settle This inside the Telegram app to connect Telegram Wallet.");return;}
     setWalletDiagnostics([]);
     setWalletFallbackAvailable(false);
     recordWalletDiagnostic("TELEGRAM_NATIVE_CONNECT_START",{platform:(webApp as unknown as {platform?:string}).platform||"unknown"});
@@ -188,9 +189,9 @@ const refreshTasks=()=>{const initData=window.Telegram?.WebApp?.initData;if(!tel
       await connector.restoreConnection();
       connector.setConnectionNetwork("-239");
       if(connector.connected)await connector.disconnect();
-      const wallet=await new Promise<{device?:{appName?:string};account?:Record<string,unknown>;connectItems?:{tonProof?:{name?:string;proof?:Record<string,unknown>;error?:{message?:string}}}}>((resolve,reject)=>{
+      const wallet=await new Promise<Wallet>((resolve,reject)=>{
         let settled=false;
-        const finish=(error?:unknown,value?:{device?:{appName?:string};account?:Record<string,unknown>;connectItems?:{tonProof?:{name?:string;proof?:Record<string,unknown>;error?:{message?:string}}}})=>{
+        const finish=(error?:unknown,value?:Wallet)=>{
           if(settled)return;
           settled=true;
           window.clearTimeout(timeout);
@@ -220,7 +221,7 @@ const refreshTasks=()=>{const initData=window.Telegram?.WebApp?.initData;if(!tel
           if(typeof generated!=="string"||!generated)throw new Error("TON Connect did not generate a Telegram Wallet link.");
           const link=withTelegramWalletReturn(generated,typeof challenge.twa_return_url==="string"?challenge.twa_return_url:"https://t.me/settlethisbot?startapp=wallet");
           recordWalletDiagnostic("TELEGRAM_HANDOFF_READY",{host:new URL(link).host,path:new URL(link).pathname,hasPackedConnectRequest:new URL(link).searchParams.get("startapp")?.startsWith("tonconnect-")||false});
-          webApp.openTelegramLink(link);
+          openTelegramLink(link);
           recordWalletDiagnostic("TELEGRAM_HANDOFF_OPENED");
         }catch(error){finish(error);}
       });
