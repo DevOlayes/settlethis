@@ -369,7 +369,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
     if(!preparedRunnerShare&&!sharePreparing)setShareStatus("Preparing your personalised scorecard…");
   };
   const shareScoreToStory=()=>{
-    if(!preparedRunnerShare){setShareStatus("Your scorecard is still being prepared. Please try again in a moment.");return;}
+    if(!preparedRunnerShare){if(shareCard&&!sharePreparing){void shareScoreFallback();return;}setShareStatus("Your scorecard is still being prepared. Please try again in a moment.");return;}
     const webApp=window.Telegram?.WebApp;
     if(webApp?.shareToStory){
       const params:{text:string;widget_link?:{url:string;name:string}}={text:preparedRunnerShare.storyCaption};
@@ -380,7 +380,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
     void shareScoreFallback();
   };
   const shareScoreAsMessage=()=>{
-    if(!preparedRunnerShare){setShareStatus("Your scorecard is still being prepared. Please try again in a moment.");return;}
+    if(!preparedRunnerShare){if(shareCard&&!sharePreparing){void shareScoreFallback();return;}setShareStatus("Your scorecard is still being prepared. Please try again in a moment.");return;}
     const webApp=window.Telegram?.WebApp;
     if(webApp?.shareMessage){
       webApp.shareMessage(preparedRunnerShare.preparedMessageId,(sent)=>{setShareStatus(sent?"Your scorecard was shared successfully.":"The scorecard was not sent.");});
@@ -569,8 +569,8 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
                   {shareDialogOpen&&<div className="runner-share-dialog-backdrop" onClick={()=>setShareDialogOpen(false)}><section className="runner-share-dialog" role="dialog" aria-modal="true" aria-labelledby="runner-share-dialog-title" onClick={event=>event.stopPropagation()}>
                     <button type="button" className="runner-share-dialog-close" aria-label="Close share options" onClick={()=>setShareDialogOpen(false)}>×</button>
                     <span className="runner-overline">SETHIS FOOTBALL RUNNER</span><h2 id="runner-share-dialog-title">Share your scorecard</h2><p>Your result is ready as an image with its caption and challenge link.</p>
-                    <button type="button" onClick={shareScoreToStory} disabled={sharePreparing||!preparedRunnerShare}>SHARE TO TELEGRAM STORY</button>
-                    <button type="button" className="runner-share-dialog-secondary" onClick={shareScoreAsMessage} disabled={sharePreparing||!preparedRunnerShare}>SEND AS PHOTO MESSAGE</button>
+                    <button type="button" onClick={shareScoreToStory} disabled={sharePreparing||(!preparedRunnerShare&&!shareCard)}>SHARE TO TELEGRAM STORY</button>
+                    <button type="button" className="runner-share-dialog-secondary" onClick={shareScoreAsMessage} disabled={sharePreparing||(!preparedRunnerShare&&!shareCard)}>SEND AS PHOTO MESSAGE</button>
                     {sharePreparing&&<small>Preparing your personalised image…</small>}
                   </section></div>}
                   <div className="runner-result-actions">
