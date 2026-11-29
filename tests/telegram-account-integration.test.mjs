@@ -375,7 +375,7 @@ test("Monetag postbacks credit verified rewards automatically and exactly once",
     ymid: "runner_lobby_710001_1700000000000_abcd1234",
     request_var: "runner_lobby_gt"
   });
-  assert.equal(runnerLobby.data.accepted, true);
+  assert.equal(runnerLobby.data.accepted, true, JSON.stringify(runnerLobby.data));
   assert.deepEqual(runnerLobby.data.reward, { token: "GT", amount: 100 });
 
   const runId = "12345678-1234-1234-1234-123456789abc";
