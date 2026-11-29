@@ -362,22 +362,41 @@ test("Monetag postbacks credit verified rewards automatically and exactly once",
   assert.equal(duplicateHome.data.accepted, true);
   assert.equal(duplicateHome.data.duplicate, true);
 
-  const blockedTasksDuringSharedCooldown = await monetagPostback(env, {
+  const creditedTasksDuringHomeCooldown = await monetagPostback(env, {
     ...payload,
-    ymid: "integration-tasks-during-cooldown",
+    ymid: "integration-tasks-during-home-cooldown",
     request_var: "tasks_sethis"
   });
-  assert.equal(blockedTasksDuringSharedCooldown.data.accepted, false);
+  assert.equal(creditedTasksDuringHomeCooldown.data.accepted, true);
+  assert.deepEqual(creditedTasksDuringHomeCooldown.data.reward, { token: "SETHIS", amount: 50 });
+
+  const runnerLobby = await monetagPostback(env, {
+    ...payload,
+    ymid: "runner_lobby_710001_1700000000000_abcd1234",
+    request_var: "runner_lobby_gt"
+  });
+  assert.equal(runnerLobby.data.accepted, true);
+  assert.deepEqual(runnerLobby.data.reward, { token: "GT", amount: 100 });
+
+  const runId = "12345678-1234-1234-1234-123456789abc";
+  env.testDb.prepare("INSERT INTO runner_game_runs(id,user_id,status,completed_at) VALUES(?,?,'completed',CURRENT_TIMESTAMP)").run(runId, String(user.id));
+  const runnerRun = await monetagPostback(env, {
+    ...payload,
+    ymid: "runner_run_" + runId + "_u" + user.id + "_1700000000000_abcd1234",
+    request_var: "runner_run_sethis"
+  });
+  assert.equal(runnerRun.data.accepted, true);
+  assert.deepEqual(runnerRun.data.reward, { token: "SETHIS", amount: 2 });
 
   const walletAfterPostback = await api(env, "/api/wallet", initData);
-  assert.equal(walletAfterPostback.data.wallet.ct_balance, 100);
-  assert.equal(walletAfterPostback.data.wallet.sethis_balance, 0);
-  assert.equal(Number(env.testDb.prepare("SELECT COUNT(*) AS n FROM wallet_ledger WHERE user_id=? AND transaction_type='ad_reward'").get(String(user.id)).n), 1);
-  assert.equal(Number(env.testDb.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND event_key='monetag:integration-home-event-1' AND type='ad_reward_credited'").get(String(user.id)).n), 1);
+  assert.equal(walletAfterPostback.data.wallet.ct_balance, 200);
+  assert.equal(walletAfterPostback.data.wallet.sethis_balance, 52);
+  assert.equal(Number(env.testDb.prepare("SELECT COUNT(*) AS n FROM wallet_ledger WHERE user_id=? AND transaction_type='ad_reward'").get(String(user.id)).n), 4);
+  assert.equal(Number(env.testDb.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND type='ad_reward_credited'").get(String(user.id)).n), 4);
   const pendingRewards = await api(env, "/api/ads/rewards", initData);
   assert.equal(pendingRewards.data.rewards.length, 0);
-  assert.equal(pendingRewards.data.confirmed.length, 1);
-  assert.equal(pendingRewards.data.confirmed[0].reward_token, "GT");
+  assert.equal(pendingRewards.data.confirmed.length, 4);
+  assert.equal(pendingRewards.data.confirmed.find(item => item.provider_event_id === "integration-home-event-1").reward_token, "GT");
 
   env.testDb.prepare("UPDATE ad_reward_events SET created_at=datetime('now','-21 minutes') WHERE provider_event_id=?").run("integration-home-event-1");
   for (let index = 0; index < 29; index++) {
@@ -402,36 +421,35 @@ test("Monetag postbacks credit verified rewards automatically and exactly once",
     body: JSON.stringify({ initData: capInit })
   }), env);
   assert.equal(capSignIn.status, 200);
-  for (let index = 0; index < 29; index++) {
+  for (let index = 0; index < 30; index++) {
     env.testDb.prepare("INSERT INTO ad_reward_events(id,provider,provider_event_id,telegram_user_id,placement,reward_token,reward_amount,event_type,zone_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,datetime('now','-21 minutes'))")
       .run("cap-seed-" + index, "monetag", "cap-seed-event-" + index, String(capUser.id), "home_ct", "CT", 100, "valued", "12269852");
   }
-  const thirtieth = await monetagPostback(env, {
+  const taskWhileHomeAtLimit = await monetagPostback(env, {
     ymid: "cap-thirtieth-event",
     reward_event_type: "valued",
     telegram_id: String(capUser.id),
     zone_id: "12269852",
     request_var: "tasks_sethis"
   });
-  assert.equal(thirtieth.data.accepted, true);
-  assert.deepEqual(thirtieth.data.reward, { token: "SETHIS", amount: 50 });
-  assert.equal(thirtieth.data.claim_required, false);
-  assert.equal(thirtieth.data.credited, true);
-  env.testDb.prepare("UPDATE ad_reward_events SET created_at=datetime('now','-21 minutes') WHERE provider_event_id=?").run("cap-thirtieth-event");
-  const thirtyFirst = await monetagPostback(env, {
-    ymid: "cap-thirty-first-event",
+  assert.equal(taskWhileHomeAtLimit.data.accepted, true);
+  assert.deepEqual(taskWhileHomeAtLimit.data.reward, { token: "SETHIS", amount: 50 });
+  assert.equal(taskWhileHomeAtLimit.data.claim_required, false);
+  assert.equal(taskWhileHomeAtLimit.data.credited, true);
+  const homeAtLimit = await monetagPostback(env, {
+    ymid: "cap-home-31st-event",
     reward_event_type: "valued",
     telegram_id: String(capUser.id),
     zone_id: "12269852",
     request_var: "home_ct"
   });
-  assert.equal(thirtyFirst.response.status, 429);
-  assert.equal(thirtyFirst.data.accepted, false);
-  assert.match(thirtyFirst.data.reason, /limit|Cooldown/i);
+  assert.equal(homeAtLimit.response.status, 429);
+  assert.equal(homeAtLimit.data.accepted, false);
+  assert.match(homeAtLimit.data.reason, /limit|Cooldown/i);
   const capWallet = await api(env, "/api/wallet", capInit);
   assert.equal(capWallet.data.wallet.sethis_balance, 50);
   assert.equal(capWallet.data.wallet.ct_balance, 0);
-  assert.equal(Number(env.testDb.prepare("SELECT COUNT(*) AS n FROM ad_reward_events WHERE telegram_user_id=?").get(String(capUser.id)).n), 30);
+  assert.equal(Number(env.testDb.prepare("SELECT COUNT(*) AS n FROM ad_reward_events WHERE telegram_user_id=?").get(String(capUser.id)).n), 31);
   assert.equal(Number(env.testDb.prepare("SELECT COUNT(*) AS n FROM ad_reward_events WHERE telegram_user_id=? AND claim_status='pending'").get(String(capUser.id)).n), 0);
   assert.equal(Number(env.testDb.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND type='ad_reward_credited'").get(String(capUser.id)).n), 1);
 });
