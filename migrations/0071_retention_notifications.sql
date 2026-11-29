@@ -1,0 +1,3 @@
+ALTER TABLE telegram_bot_members ADD COLUMN last_retention_nudge_at TEXT;
+ALTER TABLE telegram_bot_members ADD COLUMN last_retention_nudge_type TEXT;
+CREATE INDEX IF NOT EXISTS idx_telegram_bot_members_retention ON telegram_bot_members(broadcast_opt_in,last_retention_nudge_at);
