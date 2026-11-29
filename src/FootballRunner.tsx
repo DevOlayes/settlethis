@@ -74,8 +74,8 @@ export default function FootballRunner({ telegramUser, onBack, onReward, preview
   const [runnerLobbyAdAvailable, setRunnerLobbyAdAvailable] = useState(false);
   const [runnerAdStatusLoaded, setRunnerAdStatusLoaded] = useState(false);
   const [runnerBonusAdsRemaining, setRunnerBonusAdsRemaining] = useState(0);
-  const [runnerAdsRemainingToday,setRunnerAdsRemainingToday]=useState(0);
-  const [runnerAdCooldownUntil,setRunnerAdCooldownUntil]=useState(0);
+  const [runnerLobbyCooldownUntil,setRunnerLobbyCooldownUntil]=useState(0);
+  const [runnerRunCooldownUntil,setRunnerRunCooldownUntil]=useState(0);
   const [runnerRunAdUsed, setRunnerRunAdUsed] = useState(false);
   const [botUsername,setBotUsername]=useState("");
   const [runnerAccessUnlocked,setRunnerAccessUnlocked]=useState(false);
@@ -158,7 +158,7 @@ export default function FootballRunner({ telegramUser, onBack, onReward, preview
     let active = true;
     fetch("/api/ads/status", { headers: { "x-telegram-init-data": initData }, cache: "no-store" }).then(r => r.ok ? r.json() : null).then(status => {
       if (!active || !status) return;
-      setRunnerLobbyAdAvailable(Boolean(status.runner_lobby_available));setRunnerBonusAdsRemaining(Math.max(0,Number(status.runner_run_bonus_remaining)||0));setRunnerAdsRemainingToday(Math.max(0,Number(status.remaining_today)||0));setRunnerAdCooldownUntil(Date.now()+Math.max(0,Number(status.cooldown_seconds)||0)*1000);setRunnerAdStatusLoaded(true);
+      setRunnerLobbyAdAvailable(Boolean(status.runner_lobby_available));setRunnerBonusAdsRemaining(Math.max(0,Number(status.runner_run_bonus_remaining)||0));setRunnerLobbyCooldownUntil(Date.now()+Math.max(0,Number(status.runner_lobby_cooldown_seconds)||0)*1000);setRunnerRunCooldownUntil(Date.now()+Math.max(0,Number(status.runner_run_cooldown_seconds)||0)*1000);setRunnerAdStatusLoaded(true);
     }).catch(() => {});
     return () => { active = false; };
   }, [preview, telegramUser, initData]);
@@ -315,8 +315,7 @@ export default function FootballRunner({ telegramUser, onBack, onReward, preview
     
     try {
       if(!runnerAdStatusLoaded)throw new Error("Rewarded-ad availability is still being checked. Please try again in a moment.");
-      if(Date.now()<runnerAdCooldownUntil)throw new Error("Please wait "+Math.ceil((runnerAdCooldownUntil-Date.now())/60000)+" minute(s) before watching another ad.");
-      if(runnerAdsRemainingToday<=0)throw new Error("You have reached today's rewarded-ad limit.");
+      const placementCooldownUntil=placement==="runner_lobby_gt"?runnerLobbyCooldownUntil:runnerRunCooldownUntil;if(Date.now()<placementCooldownUntil)throw new Error("Please wait "+Math.ceil((placementCooldownUntil-Date.now())/60000)+" minute(s) before watching this Runner ad again.");
       if (placement === "runner_lobby_gt" && !runnerLobbyAdAvailable) throw new Error("Your daily lobby ad bonus has already been used.");
       if (placement === "runner_run_sethis" && runnerBonusAdsRemaining <= 0) throw new Error("You have reached today's completed-run ad bonus limit.");
       const ymid = runnerAdYmidRef.current[placement] || (placement === "runner_run_sethis" ? "runner_run_" + completedRunIdRef.current + "_u" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", "") : "runner_lobby_" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", ""));
@@ -344,7 +343,7 @@ export default function FootballRunner({ telegramUser, onBack, onReward, preview
             onReward?.({amount,token:placement==="runner_run_sethis"?"SETHIS":"GT",source:placement==="runner_run_sethis"?"Football Runner extra run reward":"Football Runner daily ad bonus"});
             if(placement==="runner_run_sethis"){setSummary(current=>current?{...current,sethis:current.sethis+amount}:current);setRunnerAdMessage("Bonus credited: +"+amount.toLocaleString()+" SETHIS. Your wallet has been updated.");}
             else{setRunnerLobbyAdAvailable(false);setRunnerAdMessage("Daily bonus credited: +"+amount.toLocaleString()+" GT. Your wallet has been updated.");}
-            const latest=await fetch("/api/ads/status",{headers:{"x-telegram-init-data":initData},cache:"no-store"});if(latest.ok){const v=await latest.json();setRunnerLobbyAdAvailable(Boolean(v.runner_lobby_available));setRunnerBonusAdsRemaining(Math.max(0,Number(v.runner_run_bonus_remaining)||0));setRunnerAdsRemainingToday(Math.max(0,Number(v.remaining_today)||0));setRunnerAdCooldownUntil(Date.now()+Math.max(0,Number(v.cooldown_seconds)||0)*1000);setRunnerAdStatusLoaded(true);}
+            const latest=await fetch("/api/ads/status",{headers:{"x-telegram-init-data":initData},cache:"no-store"});if(latest.ok){const v=await latest.json();setRunnerLobbyAdAvailable(Boolean(v.runner_lobby_available));setRunnerBonusAdsRemaining(Math.max(0,Number(v.runner_run_bonus_remaining)||0));setRunnerLobbyCooldownUntil(Date.now()+Math.max(0,Number(v.runner_lobby_cooldown_seconds)||0)*1000);setRunnerRunCooldownUntil(Date.now()+Math.max(0,Number(v.runner_run_cooldown_seconds)||0)*1000);setRunnerAdStatusLoaded(true);}
             return;
           }
           const reward = Array.isArray(data.rewards) ? data.rewards.find((item: { provider_event_id?: string }) => item.provider_event_id === ymid) : null;
