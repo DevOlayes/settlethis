@@ -15,6 +15,7 @@ import type { RunnerControls, RunnerHud, RunnerPhase, RunnerRecords, RunnerSumma
 import "./FootballRunner.css";
 
 type Props = { telegramUser: TelegramUser | null; onBack: () => void; preview?: boolean };
+const RUNNER_SHARING_ENABLED = false;
 
 async function createRunnerShareCard(summary:RunnerSummary,playerName:string,avatarUrl?:string):Promise<File>{
   const canvas=document.createElement("canvas");canvas.width=1200;canvas.height=675;
@@ -66,6 +67,9 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
   const [runSaveStatus, setRunSaveStatus] = useState("");
   const [shareStatus, setShareStatus] = useState("");
   const [runnerAdZone, setRunnerAdZone] = useState<number | null>(null);
+  const [runnerAdHandler,setRunnerAdHandler]=useState<ReturnType<typeof createAdHandler>|null>(null);
+  const runnerAdHandlerRef=useRef<ReturnType<typeof createAdHandler>|null>(null);
+  const runnerAdYmidRef=useRef<Record<string,string>>({});
   const [runnerAdBusy, setRunnerAdBusy] = useState(false);
   const [runnerAdMessage, setRunnerAdMessage] = useState("");
   const [runnerLobbyAdAvailable, setRunnerLobbyAdAvailable] = useState(false);
@@ -84,14 +88,14 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
   const tutorialPointer=useRef<{x:number;y:number;id:number}|null>(null);
   const [shareCardBusy,setShareCardBusy] = useState(false);
   useEffect(()=>{
-    if(!summary||preview){setShareCard(null);setShareCardBusy(false);return;}
+    if(!RUNNER_SHARING_ENABLED||!summary||preview){setShareCard(null);setShareCardBusy(false);return;}
     let cancelled=false;setShareCard(null);setShareCardBusy(true);
     const playerName=telegramUser?.username?"@"+telegramUser.username:telegramUser?.first_name||"A SETHIS player";
     void createRunnerShareCard(summary,playerName,telegramUser?.photo_url).then(file=>{if(!cancelled)setShareCard(file);}).catch(()=>{if(!cancelled)setShareCard(null);}).finally(()=>{if(!cancelled)setShareCardBusy(false);});
     return()=>{cancelled=true;};
   },[summary?.points,summary?.distance,summary?.balls,preview,telegramUser?.username,telegramUser?.first_name,telegramUser?.photo_url]);
   useEffect(()=>{
-    if(!summary||preview||!shareCard||!initData){setPreparedRunnerShare(null);setSharePreparing(false);return;}
+    if(!RUNNER_SHARING_ENABLED||!summary||preview||!shareCard||!initData){setPreparedRunnerShare(null);setSharePreparing(false);return;}
     let cancelled=false;setPreparedRunnerShare(null);setSharePreparing(true);
     void (async()=>{
       const challenge=createRunnerChallenge({points:summary.points,distance:summary.distance,balls:summary.balls});
@@ -156,7 +160,10 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
       fetch("/api/ads/status", { headers: { "x-telegram-init-data": initData }, cache: "no-store" }).then(r => r.ok ? r.json() : null),
     ]).then(([config, status]) => {
       if (!active) return;
-      if (config?.enabled && Number.isSafeInteger(config.zone_id) && config.zone_id > 0) setRunnerAdZone(config.zone_id);
+      if (config?.enabled && Number.isSafeInteger(config.zone_id) && config.zone_id > 0) {
+        const handler=createAdHandler(config.zone_id);runnerAdHandlerRef.current=handler;setRunnerAdHandler(()=>handler);setRunnerAdZone(config.zone_id);
+        const ymid="runner_lobby_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_lobby_gt=ymid;void handler({type:"preload",ymid,requestVar:"runner_lobby_gt",timeout:8}).catch(()=>{});
+      }
       if (status) { setRunnerLobbyAdAvailable(Boolean(status.runner_lobby_available)); setRunnerBonusAdsRemaining(Math.max(0, Number(status.runner_run_bonus_remaining) || 0)); setRunnerAdStatusLoaded(true); }
     }).catch(() => {});
     return () => { active = false; };
@@ -216,6 +223,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
             .then((data) => {
               completedRunIdRef.current = runId;
               activeRunIdRef.current = null;
+              if(runnerAdHandlerRef.current&&telegramUser){const bonusYmid="runner_run_"+runId+"_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_run_sethis=bonusYmid;void runnerAdHandlerRef.current({type:"preload",ymid:bonusYmid,requestVar:"runner_run_sethis",timeout:8}).catch(()=>{});}
               const saved = data.records as RunnerRecords;
               const next: RunnerRecords = {
                 bestDistance: Math.max(0, Number(saved.bestDistance) || 0),
@@ -321,11 +329,11 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
       if (Number(status.remaining_today) <= 0) throw new Error("You have reached today's rewarded-ad limit.");
       if (placement === "runner_lobby_gt" && !status.runner_lobby_available) throw new Error("Your daily lobby ad bonus has already been used.");
       if (placement === "runner_run_sethis" && Number(status.runner_run_bonus_remaining) <= 0) throw new Error("You have reached today's completed-run ad bonus limit.");
-      const ymid = placement === "runner_run_sethis"
-        ? "runner_run_" + completedRunIdRef.current + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", "")
-        : "runner_lobby_" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", "");
-      const showAd = createAdHandler(runnerAdZone);
+      const ymid = runnerAdYmidRef.current[placement] || (placement === "runner_run_sethis" ? "runner_run_" + completedRunIdRef.current + "_" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", "") : "runner_lobby_" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", ""));
+      const showAd = runnerAdHandlerRef.current || runnerAdHandler || createAdHandler(runnerAdZone);
+      runnerAdHandlerRef.current=showAd;
       const result = await showAd({ type: "end", ymid, requestVar: placement }) as { reward_event_type?: string } | undefined;
+      if(placement==="runner_lobby_gt"){const nextYmid="runner_lobby_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_lobby_gt=nextYmid;void showAd({type:"preload",ymid:nextYmid,requestVar:placement,timeout:8}).catch(()=>{});}
       if (result?.reward_event_type !== "valued") {
         setRunnerAdMessage(result?.reward_event_type === "non_valued" ? "This ad did not qualify for a reward. No bonus was issued." : "Ad closed. No bonus was issued.");
         if (placement === "runner_run_sethis") setRunnerRunAdUsed(false);
@@ -336,7 +344,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
         const rr = await fetch("/api/ads/rewards", { headers: { "x-telegram-init-data": initData }, cache: "no-store" });
         if (rr.ok) {
           const data = await rr.json();
-          const reward = Array.isArray(data.rewards) ? data.rewards.find((item: { placement?: string; created_at?: string }) => item.placement === placement && Date.parse(item.created_at || "") >= startedAt - 5000) : null;
+          const reward = Array.isArray(data.rewards) ? data.rewards.find((item: { provider_event_id?: string }) => item.provider_event_id === ymid) : null;
           if (reward?.id) {
             const cr = await fetch("/api/ads/rewards/" + encodeURIComponent(reward.id) + "/claim", { method: "POST", headers: { "content-type": "application/json", "x-telegram-init-data": initData }, body: "{}" });
             const claim = await cr.json();
@@ -580,7 +588,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m0 0L7 8m5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
                     {sharePreparing||shareCardBusy?"PREPARING SCORECARD…":"SHARE WITH FRIENDS"}
                   </button>
-                  {shareDialogOpen&&<div className="runner-share-dialog-backdrop" onClick={()=>setShareDialogOpen(false)}><section className="runner-share-dialog" role="dialog" aria-modal="true" aria-labelledby="runner-share-dialog-title" onClick={event=>event.stopPropagation()}>
+                  {RUNNER_SHARING_ENABLED&&shareDialogOpen&&<div className="runner-share-dialog-backdrop" onClick={()=>setShareDialogOpen(false)}><section className="runner-share-dialog" role="dialog" aria-modal="true" aria-labelledby="runner-share-dialog-title" onClick={event=>event.stopPropagation()}>
                     <button type="button" className="runner-share-dialog-close" aria-label="Close share options" onClick={()=>setShareDialogOpen(false)}>×</button>
                     <span className="runner-overline">SETHIS FOOTBALL RUNNER</span><h2 id="runner-share-dialog-title">Share your scorecard</h2><p>Your result is ready as an image with its caption and challenge link.</p>
                     <button type="button" onClick={shareScoreToStory} disabled={sharePreparing||(!preparedRunnerShare&&!shareCard)}>SHARE TO TELEGRAM STORY</button>
