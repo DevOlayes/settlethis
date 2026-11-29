@@ -82,7 +82,7 @@ export default function DailyCheckin({ onReward }: { onReward?: (wallet:{ct_bala
       </div>
       <div className="daily-checkin-art" aria-hidden="true">
         <span className="daily-checkin-orbit"/>
-        <svg viewBox="0 0 64 64" role="presentation"><rect x="10" y="15" width="44" height="39" rx="9"/><path d="M21 10v11M43 10v11M11 27h42"/><path d="m24 39 6 6 12-13"/></svg>
+        <svg viewBox="0 0 64 64" role="presentation"><path d="M8 50h48" /><path d="M13 45V35h7v10M25 45V27h7v18M37 45V19h7v26M49 45V10h5v35"/><path d="m11 25 13-9 10 3 15-12"/><path d="M42 7h7v7"/></svg>
       </div>
     </div>
     <div className="daily-checkin-streakline">
