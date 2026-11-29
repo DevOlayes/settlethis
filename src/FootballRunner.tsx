@@ -217,7 +217,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false, 
             .then((data) => {
               completedRunIdRef.current = runId;
               activeRunIdRef.current = null;
-              if(runnerAdHandlerRef.current&&telegramUser){const bonusYmid="runner_run_"+runId+"_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_run_sethis=bonusYmid;void runnerAdHandlerRef.current({type:"preload",ymid:bonusYmid,requestVar:"runner_run_sethis",timeout:8}).catch(()=>{});}
+              if(runnerAdHandlerRef.current&&telegramUser){const bonusYmid="runner_run_"+runId+"_u"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_run_sethis=bonusYmid;void runnerAdHandlerRef.current({type:"preload",ymid:bonusYmid,requestVar:"runner_run_sethis",timeout:8}).catch(()=>{});}
               const saved = data.records as RunnerRecords;
               const next: RunnerRecords = {
                 bestDistance: Math.max(0, Number(saved.bestDistance) || 0),
@@ -317,13 +317,13 @@ export default function FootballRunner({ telegramUser, onBack, preview = false, 
       if(runnerAdsRemainingToday<=0)throw new Error("You have reached today's rewarded-ad limit.");
       if (placement === "runner_lobby_gt" && !runnerLobbyAdAvailable) throw new Error("Your daily lobby ad bonus has already been used.");
       if (placement === "runner_run_sethis" && runnerBonusAdsRemaining <= 0) throw new Error("You have reached today's completed-run ad bonus limit.");
-      const ymid = runnerAdYmidRef.current[placement] || (placement === "runner_run_sethis" ? "runner_run_" + completedRunIdRef.current + "_" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", "") : "runner_lobby_" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", ""));
+      const ymid = runnerAdYmidRef.current[placement] || (placement === "runner_run_sethis" ? "runner_run_" + completedRunIdRef.current + "_u" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", "") : "runner_lobby_" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", ""));
       const showAd = runnerAdHandlerRef.current;
       if(!showAd)throw new Error("Rewarded ads are not ready yet. Please try again.");
       const result = await showAd({ type: "end", ymid, requestVar: placement }) as { reward_event_type?: string } | undefined;
       if(placement==="runner_lobby_gt"){const nextYmid="runner_lobby_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_lobby_gt=nextYmid;void showAd({type:"preload",ymid:nextYmid,requestVar:placement,timeout:8}).catch(()=>{});}
       if (result?.reward_event_type !== "valued") {
-        if(placement==="runner_run_sethis"){const nextYmid="runner_run_"+completedRunIdRef.current+"_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_run_sethis=nextYmid;void showAd({type:"preload",ymid:nextYmid,requestVar:placement,timeout:8}).catch(()=>{});}
+        if(placement==="runner_run_sethis"){const nextYmid="runner_run_"+completedRunIdRef.current+"_u"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_run_sethis=nextYmid;void showAd({type:"preload",ymid:nextYmid,requestVar:placement,timeout:8}).catch(()=>{});}
         setRunnerAdMessage(result?.reward_event_type === "non_valued" ? "This ad did not qualify for a reward. No bonus was issued." : "Ad closed. No bonus was issued.");
         if (placement === "runner_run_sethis") setRunnerRunAdUsed(false);
         return;
