@@ -640,7 +640,8 @@ if(path==="/api/admin/fixtures"&&request.method==="GET"){const admin=await edito
    let body=request.method==="POST"?await request.json() as Record<string,unknown>:Object.fromEntries(url.searchParams.entries());
    const requestVar=textField(body.request_var,40),rescueEventId=textField(body.ymid,180),eventType=textField(body.reward_event_type,40),telegramId=textField(body.telegram_id,32),zoneId=textField(body.zone_id,80);
    if(requestVar==="runner_rescue")return json({accepted:false,reason:"Runner rescue ads have been retired."},410);
-   const runnerMatch=requestVar==="runner_run_sethis"?rescueEventId.match(/^runner_run_([a-f0-9-]{36})_/):null;
+   if(eventType!=="valued")return json({accepted:false,reason:"Monetag did not confirm a payable event."});
+    const runnerMatch=requestVar==="runner_run_sethis"?rescueEventId.match(/^runner_run_([a-f0-9-]{36})_/):null;
    if(requestVar==="runner_run_sethis"){
     if(!runnerMatch||zoneId!==(env.MONETAG_ZONE_ID||""))return json({accepted:false,reason:"Invalid completed-run bonus postback."},422);
     const encodedRunnerUser=rescueEventId.match(/^runner_run_[a-f0-9-]{36}_u([0-9]{5,24})_[A-Za-z0-9_-]{8,100}$/)?.[1]||"";
