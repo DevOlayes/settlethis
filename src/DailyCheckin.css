@@ -40,3 +40,24 @@
 .daily-checkin-error{display:flex;align-items:center;justify-content:space-between;gap:9px;margin:10px 0 0;color:#ffb4a8;font-size:8px}
 .daily-checkin-error button{flex:none;min-height:28px;padding:0 9px;border:1px solid #e9827266;border-radius:7px;background:#33233b;color:#f3a18d;font-size:7px;font-weight:900}
 @media(max-width:370px){.daily-checkin{padding:13px}.daily-checkin-art{flex-basis:63px;width:63px;height:63px}.daily-checkin-art svg{width:36px;height:36px}.daily-checkin-calendar{gap:4px}.daily-checkin-date{padding:7px 1px 6px}.daily-checkin-date>b{width:22px;height:22px}}
+
+/* Compact SETHIS streak panel: tighter rhythm, bespoke progress emblem and coral action. */
+.daily-checkin{padding:13px 14px;border-radius:14px}
+.daily-checkin-hero{margin:10px 0 9px;gap:8px}
+.daily-checkin-kicker{margin-bottom:5px;font-size:6px}
+.daily-checkin-copy h2{font-size:clamp(19px,5.2vw,23px)}
+.daily-checkin-copy p{margin-top:5px;font-size:8px;line-height:1.4}
+.daily-checkin-art{flex-basis:60px;width:60px;height:60px;border-radius:14px;transform:rotate(-4deg)}
+.daily-checkin-art svg{width:39px;height:39px;stroke-width:2.4}
+.daily-checkin-orbit{inset:-5px;border-radius:17px}
+.daily-checkin-streakline{padding:8px 10px;gap:9px}
+.daily-checkin-streak-number strong{font-size:26px}
+.daily-checkin-calendar{gap:5px;margin:9px 0}
+.daily-checkin-date{gap:4px;padding:6px 1px 6px;border-radius:8px}
+.daily-checkin-date>span{font-size:5px}
+.daily-checkin-date>b{width:22px;height:22px;font-size:9px}
+.daily-checkin-date>small{font-size:6px}
+.daily-checkin-date>em{font-size:3.5px}
+.daily-checkin-action{min-height:40px;padding:0 12px;border-color:#f19b86;background:linear-gradient(105deg,#e98272,#f0a087);color:#211522;font-size:8px;box-shadow:0 5px 12px #0003,inset 0 1px #ffffff55}
+.daily-checkin-action:disabled{border-color:#e98272;background:linear-gradient(105deg,#e98272,#f0a087);color:#211522;opacity:.72}
+.daily-checkin-action:disabled b{border-color:#21152235}
