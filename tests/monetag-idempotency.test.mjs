@@ -9,10 +9,10 @@ test("maps the Home valued event to 100 CT", () => {
   if(result.ok) assert.deepEqual(result.value,{eventId:"home-event-1",userId:"123456789",zoneId:"12269852",placement:"home_ct",token:"CT",amount:100,balanceField:"ct_balance",idempotencyKey:"monetag:home-event-1"});
 });
 
-test("maps the Tasks valued event to 150 SETHIS", () => {
+test("maps the Tasks valued event to 50 SETHIS", () => {
   const result = parseMonetagPostback({ymid:"tasks-event-1",reward_event_type:"valued",telegram_id:"123456789",zone_id:"12269852",request_var:"tasks_sethis"},"12269852");
   assert.equal(result.ok,true);
-  if(result.ok) assert.deepEqual(result.value,{eventId:"tasks-event-1",userId:"123456789",zoneId:"12269852",placement:"tasks_sethis",token:"SETHIS",amount:150,balanceField:"sethis_balance",idempotencyKey:"monetag:tasks-event-1"});
+  if(result.ok) assert.deepEqual(result.value,{eventId:"tasks-event-1",userId:"123456789",zoneId:"12269852",placement:"tasks_sethis",token:"SETHIS",amount:50,balanceField:"sethis_balance",idempotencyKey:"monetag:tasks-event-1"});
 });
 
 test("maps the Football Runner lobby bonus to 100 GT", () => {
@@ -29,6 +29,8 @@ test("maps the Football Runner completed-run bonus to 2 SETHIS", () => {
 });
 
 test("rejects non-valued events and malformed event or Telegram IDs", () => {
+  assert.equal(parseMonetagPostback({ymid:"st_123456789_1700000000000_abcdef123456",reward_event_type:"valued",telegram_id:"",zone_id:"12269852",request_var:"home_ct"},"12269852").ok,true);
+  assert.equal(parseMonetagPostback({ymid:"st_123456789_1700000000000_abcdef123456",reward_event_type:"valued",telegram_id:"987654321",zone_id:"12269852",request_var:"home_ct"},"12269852").ok,false);
   assert.equal(parseMonetagPostback({ymid:"event-1",reward_event_type:"non_valued",telegram_id:"123456789",zone_id:"12269852",request_var:"home_ct"},"12269852").ok,false);
   assert.equal(parseMonetagPostback({ymid:"bad id",reward_event_type:"valued",telegram_id:"123456789",zone_id:"12269852",request_var:"home_ct"},"12269852").ok,false);
   assert.equal(parseMonetagPostback({ymid:"event-1",reward_event_type:"valued",telegram_id:"123",zone_id:"12269852",request_var:"home_ct"},"12269852").ok,false);
