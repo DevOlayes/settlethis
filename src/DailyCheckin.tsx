@@ -61,7 +61,7 @@ export default function DailyCheckin({ onReward }: { onReward?: (wallet:{ct_bala
   };
 
   if (!window.Telegram?.WebApp?.initData) return null;
-  const rewards = state?.reward_schedule?.length === 7 ? state.reward_schedule : [20,25,30,40,50,60,100];
+  const rewards = state?.reward_schedule?.length === 7 ? state.reward_schedule : [60,100,150,200,250,300,500];
   const activeDay = state?.checked_in_today
     ? (state.today_reward > 0 ? (state.today_streak_day || ((Math.max(0,state.streak-1)%7)+1)) : ((Math.max(0,state.streak-1)%7)+1))
     : ((state?.streak || 0)%7)+1;
