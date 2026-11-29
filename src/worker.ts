@@ -662,7 +662,7 @@ if(path==="/api/admin/fixtures"&&request.method==="GET"){const admin=await edito
      env.DB.prepare("INSERT OR IGNORE INTO notifications(id,user_id,type,title,body,reference_id,event_key) SELECT ?,?,'ad_reward_credited','Ad reward credited',?,?,? WHERE EXISTS(SELECT 1 FROM ad_reward_events WHERE provider_event_id=? AND telegram_user_id=? AND claim_status='claimed')").bind(id(),userId,"You earned "+amount+" "+(token==="CT"?"GT":token)+".",eventId,"monetag:"+eventId,eventId,userId)
     ]);
     const accepted=await env.DB.prepare("SELECT id,claim_status FROM ad_reward_events WHERE provider_event_id=? AND telegram_user_id=?").bind(eventId,userId).first<{id:string;claim_status:string}>();
-    if(!accepted||accepted.claim_status!=="claimed")return json({accepted:false,reason:"Reward could not be credited; Monetag should retry this postback."},429);
+    if(!accepted||accepted.claim_status!=="claimed")return json({accepted:false,reason:"Cooldown or daily ad limit has not cleared. Monetag should retry this postback."},429);
     return json({accepted:true,credited:true,placement,reward:{token:token==="CT"?"GT":token,amount},claim_required:false});}catch(error){console.error("Monetag postback failed",error);return json({error:"Postback could not be processed."},503);}
  }
 
