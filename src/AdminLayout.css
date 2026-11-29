@@ -228,3 +228,22 @@
 .game-status.won,.game-status.completed{color:#8de0b1}.game-status.active{color:#f1c17e}.game-status.lost,.game-status.expired,.game-status.abandoned{color:#f3a18c}
 @media(max-width:850px){.game-admin-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){.game-admin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.game-admin-metrics b{font-size:20px}.game-admin-activity-list article{align-items:flex-start;flex-wrap:wrap}.game-admin-activity-list article>div{flex:1 1 100%}}
+
+.wallet-integrity-checks{display:grid;gap:7px}
+.wallet-integrity-checks>.admin-section-title{margin:8px 0}
+.wallet-integrity-checks>button{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:1px solid #ffffff14;border-radius:11px;background:#211822;color:#fff;text-align:left;cursor:pointer}
+.wallet-integrity-checks>button.selected{border-color:#e9827270;background:#35232e}
+.wallet-integrity-checks>button>span{display:grid;gap:5px;flex:1;min-width:0}
+.wallet-integrity-checks>button b{font-size:10px;color:#f4edf5}
+.wallet-integrity-checks>button small{font-size:9px;color:#a99aaa;line-height:1.4}
+.wallet-integrity-checks>button strong{min-width:30px;text-align:center;font-size:14px}
+.wallet-integrity-checks>button strong.zero{color:#8de0b1}.wallet-integrity-checks>button strong.nonzero{color:#f1a18c}
+.wallet-integrity-checks>button i{font-size:18px;color:#a99aaa;font-style:normal}
+.wallet-integrity-detail{display:grid;gap:12px;margin-top:16px;padding:14px;border:1px solid #ffffff16;border-radius:13px;background:#1b1420}
+.wallet-integrity-records{display:grid;gap:8px}
+.wallet-integrity-records article{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px;border:1px solid #ffffff12;border-radius:10px;background:#241b29}
+.wallet-integrity-records article>div{display:grid;gap:5px;min-width:0}
+.wallet-integrity-records b{font-size:10px;color:#fff;overflow-wrap:anywhere}
+.wallet-integrity-records small{font-size:9px;color:#a99aaa;line-height:1.5;overflow-wrap:anywhere}
+.wallet-integrity-records button{flex:none;font-size:8px}
+@media(max-width:620px){.wallet-integrity-records article{align-items:stretch;flex-direction:column}.wallet-integrity-records button{width:100%}}
