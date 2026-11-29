@@ -316,7 +316,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
     setRunnerAdBusy(true);
     if (placement === "runner_run_sethis") setRunnerRunAdUsed(true);
     setRunnerAdMessage("Checking rewarded-ad availability…");
-    const startedAt = Date.now();
+    
     try {
       const sr = await fetch("/api/ads/status", { headers: { "x-telegram-init-data": initData }, cache: "no-store" });
       const status = await sr.json();
@@ -340,10 +340,20 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
         return;
       }
       setRunnerAdMessage("Ad completed. Waiting for server confirmation…");
-      for (let attempt = 0; attempt < 20; attempt += 1) {
+      for (let attempt = 0; attempt < 40; attempt += 1) {
         const rr = await fetch("/api/ads/rewards", { headers: { "x-telegram-init-data": initData }, cache: "no-store" });
         if (rr.ok) {
           const data = await rr.json();
+          const confirmed = Array.isArray(data.confirmed) ? data.confirmed.find((item: { provider_event_id?: string }) => item.provider_event_id === ymid) : null;
+          if (confirmed) {
+            const walletResponse=await fetch("/api/wallet",{headers:{"x-telegram-init-data":initData},cache:"no-store"});
+            if(walletResponse.ok){const walletData=await walletResponse.json();if(walletData.wallet)window.dispatchEvent(new CustomEvent("sethis:wallet-updated",{detail:walletData.wallet}));}
+            const amount=Math.max(0,Number(confirmed.reward_amount)||0);
+            if(placement==="runner_run_sethis"){setSummary(current=>current?{...current,sethis:current.sethis+amount}:current);setRunnerAdMessage("Bonus credited: +"+amount.toLocaleString()+" SETHIS. Your wallet has been updated.");}
+            else{setRunnerLobbyAdAvailable(false);setRunnerAdMessage("Daily bonus credited: +"+amount.toLocaleString()+" GT. Your wallet has been updated.");}
+            const latest=await fetch("/api/ads/status",{headers:{"x-telegram-init-data":initData},cache:"no-store"});if(latest.ok){const v=await latest.json();setRunnerLobbyAdAvailable(Boolean(v.runner_lobby_available));setRunnerBonusAdsRemaining(Math.max(0,Number(v.runner_run_bonus_remaining)||0));setRunnerAdStatusLoaded(true);}
+            return;
+          }
           const reward = Array.isArray(data.rewards) ? data.rewards.find((item: { provider_event_id?: string }) => item.provider_event_id === ymid) : null;
           if (reward?.id) {
             const cr = await fetch("/api/ads/rewards/" + encodeURIComponent(reward.id) + "/claim", { method: "POST", headers: { "content-type": "application/json", "x-telegram-init-data": initData }, body: "{}" });
