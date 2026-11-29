@@ -59,6 +59,8 @@ export default function DailyCheckin() {
     }
   };
 
+  if (!window.Telegram?.WebApp?.initData) return null;
+
   return <section className="daily-checkin" aria-label="Daily check-in">
     <div className="daily-checkin-main">
       <div className="daily-checkin-copy">
