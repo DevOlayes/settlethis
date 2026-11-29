@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import "./DailyChallenges.css";
 
 type Challenge = { id:string; challenge_key:string; game_key:string; title:string; description:string; period:string; progress:number; target:number; complete:boolean; reward_amount:number; claimed:boolean };
-export default function DailyChallenges(){
+export default function DailyChallenges({onReward}:{onReward?:(wallet:{ct_balance:number;sethis_balance:number},amount:number)=>void}){
  const [items,setItems]=useState<Challenge[]>([]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
@@ -15,7 +15,7 @@ export default function DailyChallenges(){
   catch(e){setError(e instanceof Error?e.message:"Challenges are temporarily unavailable.");}
   finally{setLoading(false);}
  },[]);
- const claim=async(item:Challenge)=>{const initData=window.Telegram?.WebApp?.initData;if(!initData||claiming)return;setClaiming(item.id);setNotice("");try{const response=await fetch("/api/retention/challenges/"+encodeURIComponent(item.id)+"/claim",{method:"POST",headers:{"x-telegram-init-data":initData}});const data=await response.json();if(!response.ok)throw new Error(data?.error||"The challenge reward could not be claimed.");setItems(current=>current.map(x=>x.id===item.id?{...x,claimed:true}:x));setNotice("+"+Number(data.reward?.amount||item.reward_amount).toLocaleString()+" SETHIS added to your wallet.");window.dispatchEvent(new CustomEvent("sethis:wallet-refresh"));}catch(e){setNotice(e instanceof Error?e.message:"The reward could not be claimed.");}finally{setClaiming(null);}};
+ const claim=async(item:Challenge)=>{const initData=window.Telegram?.WebApp?.initData;if(!initData||claiming)return;setClaiming(item.id);setNotice("");try{const response=await fetch("/api/retention/challenges/"+encodeURIComponent(item.id)+"/claim",{method:"POST",headers:{"x-telegram-init-data":initData}});const data=await response.json();if(!response.ok)throw new Error(data?.error||"The challenge reward could not be claimed.");setItems(current=>current.map(x=>x.id===item.id?{...x,claimed:true}:x));setNotice("+"+Number(data.reward?.amount||item.reward_amount).toLocaleString()+" SETHIS added to your wallet.");if(data.wallet)onReward?.(data.wallet,Number(data.reward?.amount)||item.reward_amount);}catch(e){setNotice(e instanceof Error?e.message:"The reward could not be claimed.");}finally{setClaiming(null);}};
  useEffect(()=>{
   void load();
   const onVisible=()=>{if(document.visibilityState==="visible")void load();};
