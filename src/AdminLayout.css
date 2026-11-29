@@ -156,3 +156,28 @@
   .admin-sidebar-collapsed .admin-nav-group>button{justify-content:flex-start;padding:8px 11px;min-height:38px}
   .admin-sidebar-collapsed .admin-nav-group>button i{width:auto;flex:0 0 auto;font-size:14px}
 }
+
+
+/* Referral operations and configuration are deliberately separated. */
+.referral-admin-tabs{display:flex;gap:8px;padding:5px;border:1px solid #ffffff14;border-radius:12px;background:#211722}
+.referral-admin-tabs button{flex:1;min-height:40px;padding:9px 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:#bbaebb;font-size:10px;font-weight:900;letter-spacing:.07em;cursor:pointer}
+.referral-admin-tabs button.active{border-color:#e9827245;background:#482b34;color:#fff}
+.referral-overview-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.referral-overview-stats article{display:grid;gap:7px;padding:15px;border:1px solid #ffffff14;border-radius:13px;background:linear-gradient(145deg,#281d2a,#1d1622)}
+.referral-overview-stats small{font-size:9px;font-weight:850;letter-spacing:.1em;color:#bcaaba}
+.referral-overview-stats b{font-size:25px;line-height:1.1;color:#fff;font-variant-numeric:tabular-nums}
+.referral-overview-stats span{font-size:10px;color:#a99aaa}
+.referral-ops-list,.referral-recent-list{display:grid;gap:8px}
+.referral-ops-list article,.referral-recent-list article{display:flex;align-items:center;gap:12px;min-width:0;padding:12px;border:1px solid #ffffff12;border-radius:12px;background:#211822}
+.referral-rank{width:28px;height:28px;display:grid;place-items:center;flex:none;border-radius:8px;background:#49303a;color:#f4b09c;font-size:11px;font-weight:950}
+.referral-ops-person,.referral-recent-list article>div{display:grid;gap:4px;flex:1;min-width:0}
+.referral-ops-person b,.referral-recent-list b{font-size:11px;color:#fff;overflow-wrap:anywhere}
+.referral-ops-person small,.referral-recent-list small{font-size:9px;color:#a99aaa;overflow-wrap:anywhere}
+.referral-ops-count{display:grid;gap:3px;min-width:58px;text-align:right}
+.referral-ops-count b{font-size:13px;color:#fff;font-variant-numeric:tabular-nums}
+.referral-ops-count small{font-size:8px;color:#a99aaa;text-transform:uppercase;letter-spacing:.06em}
+.referral-ops-count.qualified b,.referral-recent-list .qualified{color:#8de0b1}
+.referral-ops-count.pending b,.referral-recent-list .pending{color:#f1c17e}
+.referral-recent-list article>span{flex:none;font-size:9px;font-weight:900;text-align:right}
+@media(max-width:760px){.referral-overview-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.referral-ops-list article{gap:7px;padding:10px}.referral-ops-person{min-width:95px}.referral-ops-count{min-width:45px}.referral-ops-count b{font-size:11px}.referral-ops-count small{font-size:7px}}
+@media(max-width:380px){.referral-ops-list article{flex-wrap:wrap}.referral-ops-person{flex:1 1 calc(100% - 45px)}.referral-ops-count{flex:1}}
