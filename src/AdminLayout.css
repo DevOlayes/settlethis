@@ -181,3 +181,10 @@
 .referral-recent-list article>span{flex:none;font-size:9px;font-weight:900;text-align:right}
 @media(max-width:760px){.referral-overview-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.referral-ops-list article{gap:7px;padding:10px}.referral-ops-person{min-width:95px}.referral-ops-count{min-width:45px}.referral-ops-count b{font-size:11px}.referral-ops-count small{font-size:7px}}
 @media(max-width:380px){.referral-ops-list article{flex-wrap:wrap}.referral-ops-person{flex:1 1 calc(100% - 45px)}.referral-ops-count{flex:1}}
+
+.admin-telegram-media-fields,.admin-telegram-button-fields{display:grid;gap:7px;padding:13px;border:1px solid #ffffff14;border-radius:12px;background:#211822}
+.admin-telegram-media-fields label,.admin-telegram-button-fields label{display:grid;gap:7px;color:#d5c6d4;font-size:9px;font-weight:850;letter-spacing:.07em}
+.admin-telegram-media-fields input,.admin-telegram-button-fields input{width:100%;min-width:0;box-sizing:border-box}
+.admin-telegram-media-fields small,.admin-telegram-button-fields small{font-size:9px;color:#a99aaa;line-height:1.5}
+.admin-telegram-button-fields>div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:620px){.admin-telegram-button-fields>div{grid-template-columns:1fr}}
