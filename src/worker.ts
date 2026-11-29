@@ -637,14 +637,17 @@ if(path==="/api/admin/fixtures"&&request.method==="GET"){const admin=await edito
   const supplied=url.searchParams.get("secret")||request.headers.get("x-monetag-secret")||"";
   if(!safeEqual(supplied,env.MONETAG_POSTBACK_SECRET))return json({error:"Unauthorized postback."},401);
   try{
-   const body=request.method==="POST"?await request.json() as Record<string,unknown>:Object.fromEntries(url.searchParams.entries());
+   let body=request.method==="POST"?await request.json() as Record<string,unknown>:Object.fromEntries(url.searchParams.entries());
    const requestVar=textField(body.request_var,40),rescueEventId=textField(body.ymid,180),eventType=textField(body.reward_event_type,40),telegramId=textField(body.telegram_id,32),zoneId=textField(body.zone_id,80);
    if(requestVar==="runner_rescue")return json({accepted:false,reason:"Runner rescue ads have been retired."},410);
-   const runnerMatch=requestVar==="runner_run_sethis"?rescueEventId.match(/^runner_run_([a-f0-9-]{36})_([0-9]{5,24})_[A-Za-z0-9_-]{8,100}$/):null;
+   const runnerMatch=requestVar==="runner_run_sethis"?rescueEventId.match(/^runner_run_([a-f0-9-]{36})_/):null;
    if(requestVar==="runner_run_sethis"){
-    if(!runnerMatch||! /^[0-9]{5,24}$/.test(telegramId||runnerMatch[2])||(telegramId&&telegramId!==runnerMatch[2])||zoneId!==(env.MONETAG_ZONE_ID||"")||eventType!=="valued")return json({accepted:false,reason:"Invalid completed-run bonus postback."});
-    const completed=await env.DB.prepare("SELECT id FROM runner_game_runs WHERE id=? AND user_id=? AND status='completed'").bind(runnerMatch[1],telegramId||runnerMatch[2]).first();
-    if(!completed)return json({accepted:false,reason:"The completed run could not be verified."});
+    if(!runnerMatch||zoneId!==(env.MONETAG_ZONE_ID||"")||eventType!=="valued")return json({accepted:false,reason:"Invalid completed-run bonus postback."});
+    const encodedRunnerUser=rescueEventId.match(/^runner_run_[a-f0-9-]{36}_u([0-9]{5,24})_[A-Za-z0-9_-]{8,100}$/)?.[1]||"";
+    const completed=await env.DB.prepare("SELECT user_id FROM runner_game_runs WHERE id=? AND status='completed'").bind(runnerMatch[1]).first<{user_id:string}>();
+    const expectedRunnerUser=encodedRunnerUser||String(completed?.user_id||"");
+    if(!completed||!expectedRunnerUser||! /^[0-9]{5,24}$/.test(expectedRunnerUser)||(telegramId&&telegramId!==expectedRunnerUser))return json({accepted:false,reason:"The completed run or its Telegram owner could not be verified."});
+    if(!telegramId)body={...body,telegram_id:expectedRunnerUser};
    }
    const parsed=parseMonetagPostback(body,env.MONETAG_ZONE_ID||"");
    if(!parsed.ok)return json({accepted:false,reason:parsed.reason});
