@@ -13,13 +13,6 @@ type CheckinState = {
   reward_credited?: boolean;
 };
 
-function weekday(date: string) {
-  return new Date(date + "T12:00:00").toLocaleDateString("en", { weekday: "short" }).toUpperCase();
-}
-function dateNumber(date: string) {
-  return date.slice(8, 10).replace(/^0/, "");
-}
-
 export default function DailyCheckin() {
   const [state, setState] = useState<CheckinState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -76,7 +69,7 @@ export default function DailyCheckin() {
 
 
   return <section className="daily-checkin" aria-label="Daily check-in">
-    <div className="daily-checkin-topline"><span><i/> DAILY CHECK-IN · YOUR STREAK</span><span className="daily-checkin-period">LAST 7 DAYS</span></div>
+    <div className="daily-checkin-topline"><span><i/> DAILY CHECK-IN · YOUR STREAK</span><span className="daily-checkin-period">7-DAY REWARD</span></div>
     <div className="daily-checkin-hero">
       <div className="daily-checkin-copy">
         <span className="daily-checkin-kicker">SHOW UP. KEEP YOUR RUN GOING.</span>
