@@ -362,7 +362,7 @@ export default function FootballRunner({ telegramUser, onBack, onReward, preview
               setRunnerAdMessage("Daily bonus claimed: +" + amount.toLocaleString() + " GT. Your wallet has been updated.");
             }
             const latest = await fetch("/api/ads/status", { headers: { "x-telegram-init-data": initData }, cache: "no-store" });
-            if (latest.ok) { const v = await latest.json(); setRunnerLobbyAdAvailable(Boolean(v.runner_lobby_available)); setRunnerBonusAdsRemaining(Math.max(0, Number(v.runner_run_bonus_remaining) || 0));setRunnerAdsRemainingToday(Math.max(0,Number(v.remaining_today)||0));setRunnerAdCooldownUntil(Date.now()+Math.max(0,Number(v.cooldown_seconds)||0)*1000); setRunnerAdStatusLoaded(true); }
+            if (latest.ok) { const v = await latest.json(); setRunnerLobbyAdAvailable(Boolean(v.runner_lobby_available)); setRunnerBonusAdsRemaining(Math.max(0, Number(v.runner_run_bonus_remaining) || 0));setRunnerLobbyCooldownUntil(Date.now()+Math.max(0,Number(v.runner_lobby_cooldown_seconds)||0)*1000);setRunnerRunCooldownUntil(Date.now()+Math.max(0,Number(v.runner_run_cooldown_seconds)||0)*1000); setRunnerAdStatusLoaded(true); }
             return;
           }
         }
