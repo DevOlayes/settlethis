@@ -272,7 +272,17 @@ export default {async scheduled(controller:any,env:Env,ctx:{waitUntil(promise:Pr
  if(retiredPaths.includes(path)||retiredPrefixes.some(prefix=>path===prefix||path.startsWith(prefix+"/"))||(path.startsWith("/api/admin/fixtures/")&&path.endsWith("/link-court")))return json({error:"This legacy feature has been retired."},410);
   if(path==="/api/admin/mystery-questions"&&request.method==="GET"){
    const admin=await editorialAdmin(request,env);if(!admin)return json({error:"A valid browser administrator session is required."},401);
-   try{const questions=await env.DB.prepare("SELECT id,difficulty,category,question_text,option_a,option_b,option_c,option_d,correct_option,explanation,source_label,source_url,active,usage_count,last_used_at FROM mystery_questions ORDER BY difficulty,category,question_text COLLATE NOCASE").all<Record<string,unknown>>();const settings=await env.DB.prepare("SELECT entry_easy_ct,entry_medium_ct,entry_hard_ct,reward_easy_sethis,reward_medium_sethis,reward_hard_sethis,question_count FROM mystery_game_settings WHERE id=1").first<Record<string,number>>()||{entry_easy_ct:300,entry_medium_ct:300,entry_hard_ct:300,reward_easy_sethis:130,reward_medium_sethis:200,reward_hard_sethis:500,question_count:5};return json({questions:questions.results.map(q=>({...q,active:Number(q.active),usage_count:Number(q.usage_count)||0})),settings});}catch{return json({error:"Mystery question bank could not be loaded."},503);}
+   try{
+    const limit=Math.max(10,Math.min(100,Number(url.searchParams.get("limit"))||50)),offset=Math.max(0,Math.min(1000000,Number(url.searchParams.get("offset"))||0));
+    const [questions,total,counts,settings]=await Promise.all([
+     env.DB.prepare("SELECT id,difficulty,category,question_text,option_a,option_b,option_c,option_d,correct_option,explanation,source_label,source_url,active,usage_count,last_used_at FROM mystery_questions ORDER BY difficulty,category,question_text COLLATE NOCASE LIMIT ? OFFSET ?").bind(limit,offset).all<Record<string,unknown>>(),
+     env.DB.prepare("SELECT COUNT(*) AS total FROM mystery_questions").first<{total:number}>(),
+     env.DB.prepare("SELECT difficulty,COUNT(*) AS total,SUM(CASE WHEN active=1 THEN 1 ELSE 0 END) AS active,SUM(CASE WHEN active=0 THEN 1 ELSE 0 END) AS inactive FROM mystery_questions GROUP BY difficulty").all<Record<string,number|string>>(),
+     env.DB.prepare("SELECT entry_easy_ct,entry_medium_ct,entry_hard_ct,reward_easy_sethis,reward_medium_sethis,reward_hard_sethis,question_count FROM mystery_game_settings WHERE id=1").first<Record<string,number>>()
+    ]);
+    const defaults={entry_easy_ct:300,entry_medium_ct:300,entry_hard_ct:300,reward_easy_sethis:130,reward_medium_sethis:200,reward_hard_sethis:500,question_count:5};
+    return json({questions:(questions.results||[]).map(q=>({...q,active:Number(q.active),usage_count:Number(q.usage_count)||0})),total:Number(total?.total)||0,limit,offset,has_more:offset+(questions.results||[]).length<(Number(total?.total)||0),difficulty_counts:counts.results||[],settings:settings||defaults});
+   }catch(error){console.error("Admin Mystery Football data failed",error);return json({error:"Mystery Footballer data could not be loaded. Refresh and try again."},503);}
   }
   if(path==="/api/admin/mystery-questions"&&request.method==="POST"){
    if(!sameOrigin(request))return json({error:"Request origin could not be verified."},403);const admin=await editorialAdmin(request,env);if(!admin)return json({error:"A valid browser administrator session is required."},401);
