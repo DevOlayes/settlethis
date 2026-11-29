@@ -322,6 +322,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false, 
       const showAd = runnerAdHandlerRef.current;
       if(!showAd)throw new Error("Rewarded ads are not ready yet. Please try again.");
       const result = await showAd({ type: "end", ymid, requestVar: placement }) as { reward_event_type?: string } | undefined;
+      if(result?.reward_event_type==="valued"){setRunnerAdCooldownUntil(Date.now()+1200000);setRunnerAdsRemainingToday(current=>Math.max(0,current-1));if(placement==="runner_lobby_gt")setRunnerLobbyAdAvailable(false);else setRunnerBonusAdsRemaining(current=>Math.max(0,current-1));}
       if(placement==="runner_lobby_gt"){const nextYmid="runner_lobby_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_lobby_gt=nextYmid;void showAd({type:"preload",ymid:nextYmid,requestVar:placement,timeout:8}).catch(()=>{});}
       if (result?.reward_event_type !== "valued") {
         if(placement==="runner_run_sethis"){const nextYmid="runner_run_"+completedRunIdRef.current+"_u"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_run_sethis=nextYmid;void showAd({type:"preload",ymid:nextYmid,requestVar:placement,timeout:8}).catch(()=>{});}
