@@ -344,10 +344,13 @@ test("Monetag postbacks credit verified rewards automatically and exactly once",
   assert.equal(nonValued.data.accepted, false);
 
   const wrongZone = await monetagPostback(env, { ...payload, ymid: "integration-wrong-zone", zone_id: "999999" });
+  assert.equal(wrongZone.response.status, 422);
   assert.equal(wrongZone.data.accepted, false);
   const wrongPlacement = await monetagPostback(env, { ...payload, ymid: "integration-wrong-placement", request_var: "other" });
+  assert.equal(wrongPlacement.response.status, 422);
   assert.equal(wrongPlacement.data.accepted, false);
   const unknownUser = await monetagPostback(env, { ...payload, ymid: "integration-unknown-user", telegram_id: "710099" });
+  assert.equal(unknownUser.response.status, 503);
   assert.equal(unknownUser.data.accepted, false);
 
   const creditedHome = await monetagPostback(env, payload);
@@ -422,6 +425,7 @@ test("Monetag postbacks credit verified rewards automatically and exactly once",
     zone_id: "12269852",
     request_var: "home_ct"
   });
+  assert.equal(thirtyFirst.response.status, 429);
   assert.equal(thirtyFirst.data.accepted, false);
   assert.match(thirtyFirst.data.reason, /limit|Cooldown/i);
   const capWallet = await api(env, "/api/wallet", capInit);
