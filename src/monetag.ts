@@ -21,7 +21,7 @@ export function parseMonetagPostback(body: Record<string, unknown>, expectedZone
   const eventId = field(body.ymid, 180);
   const eventType = field(body.reward_event_type, 40);
   const suppliedUserId = field(body.telegram_id, 32);
-  const encodedMatch = eventId.match(/^st_([0-9]{5,24})_|^runner_lobby_([0-9]{5,24})_|^runner_run_[a-f0-9-]{36}_([0-9]{5,24})_/);
+  const encodedMatch = eventId.match(/^st_([0-9]{5,24})_|^runner_lobby_([0-9]{5,24})_|^runner_run_[a-f0-9-]{36}_u([0-9]{5,24})_/);
   const encodedUserId = encodedMatch?.slice(1).find(Boolean) || "";
   const userId = suppliedUserId || encodedUserId;
   const zoneId = field(body.zone_id, 80);
