@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type createAdHandler from "monetag-tg-sdk";
 import { RunnerEngine } from "./football-runner/RunnerEngine";
 import BrandMark from "./BrandMark";
 import AvatarDiagnostic from "./AvatarDiagnostic";
@@ -13,7 +14,7 @@ import {
 import type { RunnerControls, RunnerHud, RunnerPhase, RunnerRecords, RunnerSummary } from "./football-runner/types";
 import "./FootballRunner.css";
 
-type Props = { telegramUser: TelegramUser | null; onBack: () => void; preview?: boolean; adHandler: ((options: {type?:string;ymid?:string;requestVar?:string;timeout?:number})=>Promise<unknown>) | null; adZone:number|null };
+type Props = { telegramUser: TelegramUser | null; onBack: () => void; preview?: boolean; adHandler?: ReturnType<typeof createAdHandler> | null; adZone?:number|null };
 const RUNNER_SHARING_ENABLED = false;
 
 async function createRunnerShareCard(summary:RunnerSummary,playerName:string,avatarUrl?:string):Promise<File>{
@@ -43,7 +44,7 @@ const EMPTY_HUD: RunnerHud = { distance: 0, points: 0, balls: 0, speed: 1 };
 const EMPTY_RECORDS: RunnerRecords = { bestDistance: 0, bestPoints: 0, totalRuns: 0, recentRuns: [] };
 
 
-export default function FootballRunner({ telegramUser, onBack, preview = false, adHandler, adZone }: Props) {
+export default function FootballRunner({ telegramUser, onBack, preview = false, adHandler = null, adZone = null }: Props) {
   const initData = window.Telegram?.WebApp?.initData || "";
   useEffect(() => { if (preview || !telegramUser || !initData) return; const ping = () => { void fetch("/api/game-presence", { method: "POST", headers: { "content-type": "application/json", "x-telegram-init-data": initData }, body: JSON.stringify({ game_key: "football_runner" }), keepalive: true }).catch(() => {}); }; ping(); const timer = window.setInterval(ping, 60000); return () => window.clearInterval(timer); }, [preview, telegramUser, initData]);
   const avatarDiagnostic = window.location.pathname === "/avatar-diagnostic" || new URLSearchParams(window.location.search).get("avatar-test") === "1";
