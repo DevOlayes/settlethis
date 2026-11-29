@@ -209,3 +209,22 @@
 .admin-task-catalogue-list button{padding:8px 10px;border:1px solid #ffffff1a;border-radius:8px;background:#302330;color:#fff;font-size:8px;font-weight:900}
 .admin-task-catalogue-actions{display:flex;gap:9px;flex-wrap:wrap}
 @media(max-width:640px){.task-claim-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-task-catalogue-list article{grid-template-columns:minmax(0,1fr) auto;align-items:start}.admin-task-catalogue-list article>div{grid-column:1/-1}.admin-task-catalogue-list article>span{grid-column:1}.admin-task-catalogue-list button{grid-row:2}}
+
+.game-admin-tabs{display:flex;gap:8px;padding:5px;border:1px solid #ffffff14;border-radius:12px;background:#211722}
+.game-admin-tabs button{flex:1;min-height:40px;padding:9px 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:#bbaebb;font-size:10px;font-weight:900;letter-spacing:.07em;cursor:pointer}
+.game-admin-tabs button.active{border-color:#e9827245;background:#482b34;color:#fff}
+.game-admin-overview{display:grid;gap:17px}
+.game-admin-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.game-admin-metrics article{display:grid;gap:7px;padding:14px;border:1px solid #ffffff14;border-radius:12px;background:linear-gradient(145deg,#281d2a,#1d1622)}
+.game-admin-metrics small{font-size:8px;font-weight:900;letter-spacing:.08em;color:#bcaaba}
+.game-admin-metrics b{font-size:23px;color:#fff;font-variant-numeric:tabular-nums}
+.game-admin-activity-list{display:grid;gap:8px}
+.game-admin-activity-list article{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #ffffff12;border-radius:11px;background:#211822}
+.game-admin-activity-list article>div{display:grid;gap:5px;flex:1;min-width:0}
+.game-admin-activity-list b{font-size:11px;color:#fff}
+.game-admin-activity-list small{font-size:9px;color:#a99aaa;overflow-wrap:anywhere}
+.game-admin-activity-list strong{font-size:10px;color:#f3a18c}
+.game-status{flex:none;font-size:8px;font-weight:900;letter-spacing:.08em}
+.game-status.won,.game-status.completed{color:#8de0b1}.game-status.active{color:#f1c17e}.game-status.lost,.game-status.expired,.game-status.abandoned{color:#f3a18c}
+@media(max-width:850px){.game-admin-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.game-admin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.game-admin-metrics b{font-size:20px}.game-admin-activity-list article{align-items:flex-start;flex-wrap:wrap}.game-admin-activity-list article>div{flex:1 1 100%}}
