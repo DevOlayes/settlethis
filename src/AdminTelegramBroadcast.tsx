@@ -10,7 +10,7 @@ async function request(path:string,init?:RequestInit){
 export default function AdminTelegramBroadcast(){
  const [status,setStatus]=useState<BroadcastStatus|null>(null);
  const [message,setMessage]=useState("⚽ WELCOME TO SETHIS!\n\nThink you know football? Prove it. Play Mystery Footballer and Football Runner, build your game record and earn eligible SETHIS rewards.\n\n🎯 START WITH MYSTERY FOOTBALLER\nChoose Easy, Medium or Hard and answer five multiple-choice football questions. Get all five right to earn the full difficulty reward.\n\nReady to play? Open the SETHIS Mini App and join the game. 👇\nhttps://sethis.online/");
- const [loading,setLoading]=useState(true);
+ const [photoUrl,setPhotoUrl]=useState("");\n const [buttonText,setButtonText]=useState("");\n const [buttonUrl,setButtonUrl]=useState("");\n const [loading,setLoading]=useState(true);
  const [sending,setSending]=useState(false);
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
@@ -23,13 +23,13 @@ export default function AdminTelegramBroadcast(){
  };
  useEffect(()=>{void refresh();},[]);
  const send=async()=>{
-  if(!status?.subscribers||message.trim().length<2||sending)return;
-  if(!window.confirm("Send this message to all "+status.subscribers.toLocaleString()+" members who have started the SETHIS bot and have not opted out? This cannot be recalled."))return;
+  if(!status?.subscribers||message.trim().length<2||sending)return;\n  if(photoUrl.trim()&&message.trim().length>1024){setError("Photo captions are limited to 1,024 characters by Telegram.");return;}\n  if(Boolean(buttonText.trim())!==Boolean(buttonUrl.trim())){setError("Add both a button label and destination URL, or leave both empty.");return;}
+  if(!window.confirm("Send this "+(photoUrl.trim()?"photo and caption":"message")+(buttonText.trim()?" with an inline button":"")+" to all "+status.subscribers.toLocaleString()+" opted-in members? This cannot be recalled."))return;
   setSending(true);setError("");setNotice("");setProgress({sent:0,failed:0,removed:0});
   let cursor="",done=false,sent=0,failed=0,removed=0;
   try{
    while(!done){
-    const result=await request("/api/admin/telegram-broadcast",{method:"POST",body:JSON.stringify({message:message.trim(),after_id:cursor})});
+    const result=await request("/api/admin/telegram-broadcast",{method:"POST",body:JSON.stringify({message:message.trim(),photo_url:photoUrl.trim(),button_text:buttonText.trim(),button_url:buttonUrl.trim(),after_id:cursor})});
     sent+=Number(result.sent)||0;failed+=Number(result.failed)||0;removed+=Number(result.removed)||0;
     setProgress({sent,failed,removed});
     cursor=typeof result.next_cursor==="string"?result.next_cursor:"";
