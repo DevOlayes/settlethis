@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import "./DailyChallenges.css";
 
-type Challenge = { id:string; title:string; description:string; period:string; progress:number; target:number; complete:boolean };
+type Challenge = { id:string; challenge_key:string; game_key:string; title:string; description:string; period:string; progress:number; target:number; complete:boolean; reward_amount:number; claimed:boolean };
 export default function DailyChallenges(){
  const [items,setItems]=useState<Challenge[]>([]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
+ const [claiming,setClaiming]=useState<string|null>(null);
+ const [notice,setNotice]=useState("");
  const load=useCallback(async()=>{
   const initData=window.Telegram?.WebApp?.initData;
   if(!initData){setLoading(false);return;}
-  try{setError("");const response=await fetch("/api/retention/challenges",{headers:{"x-telegram-init-data":initData},cache:"no-store"});const data=await response.json();if(!response.ok||!Array.isArray(data?.challenges)||data.challenges.length!==3)throw new Error(data?.error||"Your daily challenges are not available yet.");setItems(data.challenges.map((item:Challenge)=>({...item,progress:Math.max(0,Number(item.progress)||0),target:Math.max(1,Number(item.target)||1),complete:Boolean(item.complete)})));}
+  try{setError("");const response=await fetch("/api/retention/challenges",{headers:{"x-telegram-init-data":initData},cache:"no-store"});const data=await response.json();if(!response.ok||!Array.isArray(data?.challenges)||data.challenges.length!==3)throw new Error(data?.error||"Your daily challenges are not available yet.");setItems(data.challenges.map((item:Challenge)=>({...item,progress:Math.max(0,Number(item.progress)||0),target:Math.max(1,Number(item.target)||1),complete:Boolean(item.complete),reward_amount:Math.max(1000,Number(item.reward_amount)||1000),claimed:Boolean(item.claimed)})));}
   catch(e){setError(e instanceof Error?e.message:"Challenges are temporarily unavailable.");}
   finally{setLoading(false);}
  },[]);
+ const claim=async(item:Challenge)=>{const initData=window.Telegram?.WebApp?.initData;if(!initData||claiming)return;setClaiming(item.id);setNotice("");try{const response=await fetch("/api/retention/challenges/"+encodeURIComponent(item.id)+"/claim",{method:"POST",headers:{"x-telegram-init-data":initData}});const data=await response.json();if(!response.ok)throw new Error(data?.error||"The challenge reward could not be claimed.");setItems(current=>current.map(x=>x.id===item.id?{...x,claimed:true}:x));setNotice("+"+Number(data.reward?.amount||item.reward_amount).toLocaleString()+" SETHIS added to your wallet.");window.dispatchEvent(new CustomEvent("sethis:wallet-refresh"));}catch(e){setNotice(e instanceof Error?e.message:"The reward could not be claimed.");}finally{setClaiming(null);}};
  useEffect(()=>{
   void load();
   const onVisible=()=>{if(document.visibilityState==="visible")void load();};
@@ -24,10 +27,10 @@ export default function DailyChallenges(){
  },[load]);
  if(!window.Telegram?.WebApp?.initData)return null;
  return <section className="daily-challenges task-retention-card" aria-label="Daily and weekly challenges">
-  <header className="daily-challenges-heading"><div><span>DAILY & WEEKLY GOALS</span><h2>Your challenges</h2><p>Progress updates from your completed games.</p></div><div className="daily-challenges-live"><i/> ROTATES DAILY</div></header>
-  {loading?<div className="daily-challenges-loading"><span/><span/><span/></div>:error?<div className="daily-challenges-error" role="status"><p>{error}</p><button type="button" onClick={()=>{setLoading(true);void load();}}>RETRY</button></div>:items.length===0?<p className="daily-challenges-error">No active challenges are available right now.</p>:<div className="daily-challenges-list">{items.map((item,index)=>{const percent=Math.min(100,Math.round(100*item.progress/item.target));return <article className={"daily-challenge-item"+(item.complete?" is-complete":"")} key={item.id}>
+  <header className="daily-challenges-heading"><div><span>DAILY & WEEKLY GOALS</span><h2>Your challenges</h2><p>Progress updates from your completed games.</p></div><div className="daily-challenges-live"><i/> DAILY ROTATION</div></header>
+  {notice&&<div className="daily-challenges-notice" role="status">{notice}</div>}{loading?<div className="daily-challenges-loading"><span/><span/><span/></div>:error?<div className="daily-challenges-error" role="status"><p>{error}</p><button type="button" onClick={()=>{setLoading(true);void load();}}>RETRY</button></div>:items.length===0?<p className="daily-challenges-error">No active challenges are available right now.</p>:<div className="daily-challenges-list">{items.map((item,index)=>{const percent=Math.min(100,Math.round(100*item.progress/item.target));return <article className={"daily-challenge-item"+(item.complete?" is-complete":"")} key={item.id}>
    <div className="daily-challenge-icon">{item.id==="runner_daily"?"⚽":item.id==="mystery_daily"?"🧠":"🏆"}</div>
-   <div className="daily-challenge-copy"><div className="daily-challenge-meta"><span>{item.period}</span>{item.complete&&<b>COMPLETED ✓</b>}</div><h3>{item.title}</h3><p>{item.description}</p><div className="daily-challenge-progress"><i style={{width:percent+"%"}}/></div><small>{item.progress}/{item.target} completed</small></div>
+   <div className="daily-challenge-copy"><div className="daily-challenge-meta"><span>{item.period==="weekly"?"WEEKLY CHALLENGE":item.game_key==="football_runner"?"FOOTBALL RUNNER":"MYSTERY FOOTBALLER"}</span>{item.complete&&<b>COMPLETED ✓</b>}</div><h3>{item.title}</h3><p>{item.description}</p><div className="daily-challenge-progress"><i style={{width:percent+"%"}}/></div><small>{item.progress.toLocaleString()}/{item.target.toLocaleString()} completed</small><div className="daily-challenge-reward">REWARD <strong>+{item.reward_amount.toLocaleString()} SETHIS</strong></div>{item.complete&&<button className="daily-challenge-claim" type="button" disabled={item.claimed||claiming===item.id} onClick={()=>void claim(item)}>{item.claimed?"REWARD CLAIMED":claiming===item.id?"CREDITING…":"CLAIM REWARD"}</button>}</div>
    <div className="daily-challenge-percent">{percent}%</div>
   </article>;})}</div>}
  </section>;
