@@ -75,6 +75,8 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
   const [runnerLobbyAdAvailable, setRunnerLobbyAdAvailable] = useState(false);
   const [runnerAdStatusLoaded, setRunnerAdStatusLoaded] = useState(false);
   const [runnerBonusAdsRemaining, setRunnerBonusAdsRemaining] = useState(0);
+  const [runnerAdsRemainingToday,setRunnerAdsRemainingToday]=useState(0);
+  const [runnerAdCooldownUntil,setRunnerAdCooldownUntil]=useState(0);
   const [runnerRunAdUsed, setRunnerRunAdUsed] = useState(false);
   const [botUsername,setBotUsername]=useState("");
   const [runnerAccessUnlocked,setRunnerAccessUnlocked]=useState(false);
@@ -164,7 +166,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
         const handler=createAdHandler(config.zone_id);runnerAdHandlerRef.current=handler;setRunnerAdHandler(()=>handler);setRunnerAdZone(config.zone_id);
         const ymid="runner_lobby_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_lobby_gt=ymid;void handler({type:"preload",ymid,requestVar:"runner_lobby_gt",timeout:8}).catch(()=>{});
       }
-      if (status) { setRunnerLobbyAdAvailable(Boolean(status.runner_lobby_available)); setRunnerBonusAdsRemaining(Math.max(0, Number(status.runner_run_bonus_remaining) || 0)); setRunnerAdStatusLoaded(true); }
+      if (status) { setRunnerLobbyAdAvailable(Boolean(status.runner_lobby_available)); setRunnerBonusAdsRemaining(Math.max(0, Number(status.runner_run_bonus_remaining) || 0)); setRunnerAdsRemainingToday(Math.max(0,Number(status.remaining_today)||0));setRunnerAdCooldownUntil(Date.now()+Math.max(0,Number(status.cooldown_seconds)||0)*1000);setRunnerAdStatusLoaded(true); }
     }).catch(() => {});
     return () => { active = false; };
   }, [preview, telegramUser, initData]);
@@ -318,23 +320,18 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
     setRunnerAdMessage("Checking rewarded-ad availability…");
     
     try {
-      const sr = await fetch("/api/ads/status", { headers: { "x-telegram-init-data": initData }, cache: "no-store" });
-      const status = await sr.json();
-      if (!sr.ok) throw new Error(status.error || "Ad availability could not be checked.");
-      setRunnerLobbyAdAvailable(Boolean(status.runner_lobby_available));
-      setRunnerBonusAdsRemaining(Math.max(0, Number(status.runner_run_bonus_remaining) || 0));
-      setRunnerAdStatusLoaded(true);
-      if (!status.configured) throw new Error("Rewarded ads are not available right now.");
-      if (Number(status.cooldown_seconds) > 0) throw new Error("Please wait " + Math.ceil(Number(status.cooldown_seconds) / 60) + " minute(s) before watching another ad.");
-      if (Number(status.remaining_today) <= 0) throw new Error("You have reached today's rewarded-ad limit.");
-      if (placement === "runner_lobby_gt" && !status.runner_lobby_available) throw new Error("Your daily lobby ad bonus has already been used.");
-      if (placement === "runner_run_sethis" && Number(status.runner_run_bonus_remaining) <= 0) throw new Error("You have reached today's completed-run ad bonus limit.");
+      if(!runnerAdStatusLoaded)throw new Error("Rewarded-ad availability is still being checked. Please try again in a moment.");
+      if(Date.now()<runnerAdCooldownUntil)throw new Error("Please wait "+Math.ceil((runnerAdCooldownUntil-Date.now())/60000)+" minute(s) before watching another ad.");
+      if(runnerAdsRemainingToday<=0)throw new Error("You have reached today's rewarded-ad limit.");
+      if (placement === "runner_lobby_gt" && !runnerLobbyAdAvailable) throw new Error("Your daily lobby ad bonus has already been used.");
+      if (placement === "runner_run_sethis" && runnerBonusAdsRemaining <= 0) throw new Error("You have reached today's completed-run ad bonus limit.");
       const ymid = runnerAdYmidRef.current[placement] || (placement === "runner_run_sethis" ? "runner_run_" + completedRunIdRef.current + "_" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", "") : "runner_lobby_" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", ""));
       const showAd = runnerAdHandlerRef.current || runnerAdHandler || createAdHandler(runnerAdZone);
       runnerAdHandlerRef.current=showAd;
       const result = await showAd({ type: "end", ymid, requestVar: placement }) as { reward_event_type?: string } | undefined;
       if(placement==="runner_lobby_gt"){const nextYmid="runner_lobby_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_lobby_gt=nextYmid;void showAd({type:"preload",ymid:nextYmid,requestVar:placement,timeout:8}).catch(()=>{});}
       if (result?.reward_event_type !== "valued") {
+        if(placement==="runner_run_sethis"){const nextYmid="runner_run_"+completedRunIdRef.current+"_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_run_sethis=nextYmid;void showAd({type:"preload",ymid:nextYmid,requestVar:placement,timeout:8}).catch(()=>{});}
         setRunnerAdMessage(result?.reward_event_type === "non_valued" ? "This ad did not qualify for a reward. No bonus was issued." : "Ad closed. No bonus was issued.");
         if (placement === "runner_run_sethis") setRunnerRunAdUsed(false);
         return;
@@ -369,7 +366,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
               setRunnerAdMessage("Daily bonus claimed: +" + amount.toLocaleString() + " GT. Your wallet has been updated.");
             }
             const latest = await fetch("/api/ads/status", { headers: { "x-telegram-init-data": initData }, cache: "no-store" });
-            if (latest.ok) { const v = await latest.json(); setRunnerLobbyAdAvailable(Boolean(v.runner_lobby_available)); setRunnerBonusAdsRemaining(Math.max(0, Number(v.runner_run_bonus_remaining) || 0)); setRunnerAdStatusLoaded(true); }
+            if (latest.ok) { const v = await latest.json(); setRunnerLobbyAdAvailable(Boolean(v.runner_lobby_available)); setRunnerBonusAdsRemaining(Math.max(0, Number(v.runner_run_bonus_remaining) || 0));setRunnerAdsRemainingToday(Math.max(0,Number(v.remaining_today)||0));setRunnerAdCooldownUntil(Date.now()+Math.max(0,Number(v.cooldown_seconds)||0)*1000); setRunnerAdStatusLoaded(true); }
             return;
           }
         }
@@ -377,6 +374,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
       }
       setRunnerAdMessage("Your ad was completed. Monetag confirmation is processing. Any verified reward will appear in your pending ad rewards.");
     } catch (error) {
+      if(placement==="runner_run_sethis"&&completedRunIdRef.current&&telegramUser){const nextYmid="runner_run_"+completedRunIdRef.current+"_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_run_sethis=nextYmid;const handler=runnerAdHandlerRef.current;if(handler)void handler({type:"preload",ymid:nextYmid,requestVar:placement,timeout:8}).catch(()=>{});}
       setRunnerAdMessage(error instanceof Error ? error.message : "The rewarded ad could not be completed.");
       if (placement === "runner_run_sethis") setRunnerRunAdUsed(false);
     } finally { setRunnerAdBusy(false); }
