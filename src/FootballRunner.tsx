@@ -318,8 +318,8 @@ export default function FootballRunner({ telegramUser, onBack, preview = false, 
       if (placement === "runner_lobby_gt" && !runnerLobbyAdAvailable) throw new Error("Your daily lobby ad bonus has already been used.");
       if (placement === "runner_run_sethis" && runnerBonusAdsRemaining <= 0) throw new Error("You have reached today's completed-run ad bonus limit.");
       const ymid = runnerAdYmidRef.current[placement] || (placement === "runner_run_sethis" ? "runner_run_" + completedRunIdRef.current + "_" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", "") : "runner_lobby_" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", ""));
-      const showAd = runnerAdHandlerRef.current || adHandler;
-      runnerAdHandlerRef.current=showAd;
+      const showAd = runnerAdHandlerRef.current;
+      if(!showAd)throw new Error("Rewarded ads are not ready yet. Please try again.");
       const result = await showAd({ type: "end", ymid, requestVar: placement }) as { reward_event_type?: string } | undefined;
       if(placement==="runner_lobby_gt"){const nextYmid="runner_lobby_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_lobby_gt=nextYmid;void showAd({type:"preload",ymid:nextYmid,requestVar:placement,timeout:8}).catch(()=>{});}
       if (result?.reward_event_type !== "valued") {
@@ -548,7 +548,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false, 
                   <p>One collision ends the run. Watch the route ahead and keep a safe lane open.</p>
                 </section>}
                 {!preview&&<div className="runner-entry-note"><b>{runnerAccessUnlocked?"ACCESS UNLOCKED TODAY":"500 GT DAILY ACCESS"}</b><span>{runnerAccessUnlocked?"Repeat runs are free for the rest of today.":"Pay once to unlock unlimited runs for today."} Earn SETHIS from verified performance. Less-active accounts have a starter daily limit; consistently active players unlock uncapped performance rewards.</span></div>}
-                {!preview && <button type="button" className="runner-ad-optional" onClick={() => void watchRunnerAd("runner_lobby_gt")} disabled={runnerAdBusy || !runnerAdStatusLoaded || !runnerLobbyAdAvailable || !adZone}>{runnerAdBusy ? "OPENING REWARDED AD…" : !runnerAdZone ? "REWARDED ADS UNAVAILABLE" : !runnerAdStatusLoaded ? "CHECKING DAILY BONUS…" : runnerLobbyAdAvailable ? "▶  WATCH AD · GET 100 GT" : "DAILY AD BONUS CLAIMED"}</button>}
+                {!preview && <button type="button" className="runner-ad-optional" onClick={() => void watchRunnerAd("runner_lobby_gt")} disabled={runnerAdBusy || !runnerAdStatusLoaded || !runnerLobbyAdAvailable || !adZone}>{runnerAdBusy ? "OPENING REWARDED AD…" : !adZone ? "REWARDED ADS UNAVAILABLE" : !runnerAdStatusLoaded ? "CHECKING DAILY BONUS…" : runnerLobbyAdAvailable ? "▶  WATCH AD · GET 100 GT" : "DAILY AD BONUS CLAIMED"}</button>}
                 {runnerAdMessage && phase === "ready" && <p className="runner-ad-status" role="status">{runnerAdMessage}</p>}
                 <div className="runner-ready-actions">
                   <button onClick={requestStart} disabled={startBusy || savingRun}>{savingRun?"SAVING RESULT…":startBusy?"PREPARING RUN…":"START RUN"}</button>
