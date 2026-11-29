@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import createAdHandler from "monetag-tg-sdk";
 import { RunnerEngine } from "./football-runner/RunnerEngine";
 import BrandMark from "./BrandMark";
 import AvatarDiagnostic from "./AvatarDiagnostic";
@@ -14,7 +13,7 @@ import {
 import type { RunnerControls, RunnerHud, RunnerPhase, RunnerRecords, RunnerSummary } from "./football-runner/types";
 import "./FootballRunner.css";
 
-type Props = { telegramUser: TelegramUser | null; onBack: () => void; preview?: boolean };
+type Props = { telegramUser: TelegramUser | null; onBack: () => void; preview?: boolean; adHandler: ((options: {type?:string;ymid?:string;requestVar?:string;timeout?:number})=>Promise<unknown>) | null; adZone:number|null };
 const RUNNER_SHARING_ENABLED = false;
 
 async function createRunnerShareCard(summary:RunnerSummary,playerName:string,avatarUrl?:string):Promise<File>{
@@ -44,7 +43,7 @@ const EMPTY_HUD: RunnerHud = { distance: 0, points: 0, balls: 0, speed: 1 };
 const EMPTY_RECORDS: RunnerRecords = { bestDistance: 0, bestPoints: 0, totalRuns: 0, recentRuns: [] };
 
 
-export default function FootballRunner({ telegramUser, onBack, preview = false }: Props) {
+export default function FootballRunner({ telegramUser, onBack, preview = false, adHandler, adZone }: Props) {
   const initData = window.Telegram?.WebApp?.initData || "";
   useEffect(() => { if (preview || !telegramUser || !initData) return; const ping = () => { void fetch("/api/game-presence", { method: "POST", headers: { "content-type": "application/json", "x-telegram-init-data": initData }, body: JSON.stringify({ game_key: "football_runner" }), keepalive: true }).catch(() => {}); }; ping(); const timer = window.setInterval(ping, 60000); return () => window.clearInterval(timer); }, [preview, telegramUser, initData]);
   const avatarDiagnostic = window.location.pathname === "/avatar-diagnostic" || new URLSearchParams(window.location.search).get("avatar-test") === "1";
@@ -66,9 +65,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
   const [savingRun, setSavingRun] = useState(false);
   const [runSaveStatus, setRunSaveStatus] = useState("");
   const [shareStatus, setShareStatus] = useState("");
-  const [runnerAdZone, setRunnerAdZone] = useState<number | null>(null);
-  const [runnerAdHandler,setRunnerAdHandler]=useState<ReturnType<typeof createAdHandler>|null>(null);
-  const runnerAdHandlerRef=useRef<ReturnType<typeof createAdHandler>|null>(null);
+  const runnerAdHandlerRef=useRef<typeof adHandler>(adHandler);
   const runnerAdYmidRef=useRef<Record<string,string>>({});
   const [runnerAdBusy, setRunnerAdBusy] = useState(false);
   const [runnerAdMessage, setRunnerAdMessage] = useState("");
@@ -157,19 +154,14 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
   useEffect(() => {
     if (preview || !telegramUser || !initData) return;
     let active = true;
-    Promise.all([
-      fetch("/api/ads/config", { headers: { "x-telegram-init-data": initData }, cache: "no-store" }).then(r => r.ok ? r.json() : null),
-      fetch("/api/ads/status", { headers: { "x-telegram-init-data": initData }, cache: "no-store" }).then(r => r.ok ? r.json() : null),
-    ]).then(([config, status]) => {
-      if (!active) return;
-      if (config?.enabled && Number.isSafeInteger(config.zone_id) && config.zone_id > 0) {
-        const handler=createAdHandler(config.zone_id);runnerAdHandlerRef.current=handler;setRunnerAdHandler(()=>handler);setRunnerAdZone(config.zone_id);
-        const ymid="runner_lobby_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_lobby_gt=ymid;void handler({type:"preload",ymid,requestVar:"runner_lobby_gt",timeout:8}).catch(()=>{});
-      }
-      if (status) { setRunnerLobbyAdAvailable(Boolean(status.runner_lobby_available)); setRunnerBonusAdsRemaining(Math.max(0, Number(status.runner_run_bonus_remaining) || 0)); setRunnerAdsRemainingToday(Math.max(0,Number(status.remaining_today)||0));setRunnerAdCooldownUntil(Date.now()+Math.max(0,Number(status.cooldown_seconds)||0)*1000);setRunnerAdStatusLoaded(true); }
+    fetch("/api/ads/status", { headers: { "x-telegram-init-data": initData }, cache: "no-store" }).then(r => r.ok ? r.json() : null).then(status => {
+      if (!active || !status) return;
+      setRunnerLobbyAdAvailable(Boolean(status.runner_lobby_available));setRunnerBonusAdsRemaining(Math.max(0,Number(status.runner_run_bonus_remaining)||0));setRunnerAdsRemainingToday(Math.max(0,Number(status.remaining_today)||0));setRunnerAdCooldownUntil(Date.now()+Math.max(0,Number(status.cooldown_seconds)||0)*1000);setRunnerAdStatusLoaded(true);
     }).catch(() => {});
     return () => { active = false; };
   }, [preview, telegramUser, initData]);
+
+  useEffect(()=>{runnerAdHandlerRef.current=adHandler;if(preview||!telegramUser||!adHandler||!adZone)return;const ymid="runner_lobby_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_lobby_gt=ymid;void adHandler({type:"preload",ymid,requestVar:"runner_lobby_gt",timeout:8}).catch(()=>{});},[adHandler,adZone,telegramUser,preview]);
 
   useEffect(() => {
     if (avatarDiagnostic) return;
@@ -313,7 +305,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
     const action=actions[event.key];if(action){event.preventDefault();completeTutorialAction(action);}
   };
   const watchRunnerAd = async (placement: "runner_lobby_gt" | "runner_run_sethis") => {
-    if (preview || runnerAdBusy || !telegramUser || !initData || !runnerAdZone) return;
+    if (preview || runnerAdBusy || !telegramUser || !initData || !adZone || !runnerAdHandlerRef.current) return;
     if (placement === "runner_run_sethis" && (!summary || savingRun || !completedRunIdRef.current || runnerRunAdUsed)) return;
     setRunnerAdBusy(true);
     if (placement === "runner_run_sethis") setRunnerRunAdUsed(true);
@@ -326,7 +318,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
       if (placement === "runner_lobby_gt" && !runnerLobbyAdAvailable) throw new Error("Your daily lobby ad bonus has already been used.");
       if (placement === "runner_run_sethis" && runnerBonusAdsRemaining <= 0) throw new Error("You have reached today's completed-run ad bonus limit.");
       const ymid = runnerAdYmidRef.current[placement] || (placement === "runner_run_sethis" ? "runner_run_" + completedRunIdRef.current + "_" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", "") : "runner_lobby_" + telegramUser.id + "_" + Date.now() + "_" + crypto.randomUUID().replaceAll("-", ""));
-      const showAd = runnerAdHandlerRef.current || runnerAdHandler || createAdHandler(runnerAdZone);
+      const showAd = runnerAdHandlerRef.current || adHandler;
       runnerAdHandlerRef.current=showAd;
       const result = await showAd({ type: "end", ymid, requestVar: placement }) as { reward_event_type?: string } | undefined;
       if(placement==="runner_lobby_gt"){const nextYmid="runner_lobby_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_lobby_gt=nextYmid;void showAd({type:"preload",ymid:nextYmid,requestVar:placement,timeout:8}).catch(()=>{});}
@@ -556,7 +548,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false }
                   <p>One collision ends the run. Watch the route ahead and keep a safe lane open.</p>
                 </section>}
                 {!preview&&<div className="runner-entry-note"><b>{runnerAccessUnlocked?"ACCESS UNLOCKED TODAY":"500 GT DAILY ACCESS"}</b><span>{runnerAccessUnlocked?"Repeat runs are free for the rest of today.":"Pay once to unlock unlimited runs for today."} Earn SETHIS from verified performance. Less-active accounts have a starter daily limit; consistently active players unlock uncapped performance rewards.</span></div>}
-                {!preview && <button type="button" className="runner-ad-optional" onClick={() => void watchRunnerAd("runner_lobby_gt")} disabled={runnerAdBusy || !runnerAdStatusLoaded || !runnerLobbyAdAvailable || !runnerAdZone}>{runnerAdBusy ? "OPENING REWARDED AD…" : !runnerAdZone ? "REWARDED ADS UNAVAILABLE" : !runnerAdStatusLoaded ? "CHECKING DAILY BONUS…" : runnerLobbyAdAvailable ? "▶  WATCH AD · GET 100 GT" : "DAILY AD BONUS CLAIMED"}</button>}
+                {!preview && <button type="button" className="runner-ad-optional" onClick={() => void watchRunnerAd("runner_lobby_gt")} disabled={runnerAdBusy || !runnerAdStatusLoaded || !runnerLobbyAdAvailable || !adZone}>{runnerAdBusy ? "OPENING REWARDED AD…" : !runnerAdZone ? "REWARDED ADS UNAVAILABLE" : !runnerAdStatusLoaded ? "CHECKING DAILY BONUS…" : runnerLobbyAdAvailable ? "▶  WATCH AD · GET 100 GT" : "DAILY AD BONUS CLAIMED"}</button>}
                 {runnerAdMessage && phase === "ready" && <p className="runner-ad-status" role="status">{runnerAdMessage}</p>}
                 <div className="runner-ready-actions">
                   <button onClick={requestStart} disabled={startBusy || savingRun}>{savingRun?"SAVING RESULT…":startBusy?"PREPARING RUN…":"START RUN"}</button>
