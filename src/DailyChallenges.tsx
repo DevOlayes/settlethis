@@ -9,7 +9,7 @@ export default function DailyChallenges(){
  const load=useCallback(async()=>{
   const initData=window.Telegram?.WebApp?.initData;
   if(!initData){setLoading(false);return;}
-  try{const response=await fetch("/api/retention/challenges",{headers:{"x-telegram-init-data":initData},cache:"no-store"});const data=await response.json();if(!response.ok||!Array.isArray(data?.challenges)||data.challenges.length!==3)throw new Error(data?.error||"Your daily challenges are not available yet.");setItems(data.challenges.map((item:Challenge)=>({...item,progress:Math.max(0,Number(item.progress)||0),target:Math.max(1,Number(item.target)||1),complete:Boolean(item.complete)})));}
+  try{setError("");const response=await fetch("/api/retention/challenges",{headers:{"x-telegram-init-data":initData},cache:"no-store"});const data=await response.json();if(!response.ok||!Array.isArray(data?.challenges)||data.challenges.length!==3)throw new Error(data?.error||"Your daily challenges are not available yet.");setItems(data.challenges.map((item:Challenge)=>({...item,progress:Math.max(0,Number(item.progress)||0),target:Math.max(1,Number(item.target)||1),complete:Boolean(item.complete)})));}
   catch(e){setError(e instanceof Error?e.message:"Challenges are temporarily unavailable.");}
   finally{setLoading(false);}
  },[]);
