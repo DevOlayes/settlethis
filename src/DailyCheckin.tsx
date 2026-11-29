@@ -13,7 +13,7 @@ type CheckinState = {
   reward_credited?: boolean;
 };
 
-export default function DailyCheckin() {
+export default function DailyCheckin({ onReward }: { onReward?: (wallet:{ct_balance:number;sethis_balance:number},amount:number)=>void }) {
   const [state, setState] = useState<CheckinState | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -28,6 +28,7 @@ export default function DailyCheckin() {
       const data = await response.json();
       if (!response.ok || !Array.isArray(data?.days) || typeof data?.today !== "string") throw new Error(data?.error || "Your check-in could not be loaded.");
       setState(data as CheckinState);
+      if(data.reward_new && data.wallet) onReward?.(data.wallet,Number(data.today_reward)||0);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Your check-in could not be loaded.");
     } finally {
