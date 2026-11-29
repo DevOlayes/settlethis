@@ -1,24 +1,42 @@
-/* Retention cards are displayed inside Tasks and follow the SETHIS navy/slate/cyan system. */
+/* Daily check-in — match the live SETHIS product palette: plum, violet and coral. */
 .task-retention-zone{display:grid;gap:12px;margin:16px 0 22px}
 .task-retention-zone .task-zone-label{margin:0 2px 1px}
-.daily-checkin,.daily-challenges{position:relative;isolation:isolate;overflow:hidden;margin:0!important;padding:15px;border:1px solid #31516b;border-radius:14px;background:radial-gradient(ellipse at 92% 0%,#27d7f21a,transparent 48%),linear-gradient(145deg,#172b42 0%,#121d2e 62%,#0b1220 100%);box-shadow:inset 0 1px #ffffff10,0 8px 20px #0003;color:#f8fafc}
-.daily-checkin:after,.daily-challenges:after{content:"";position:absolute;z-index:-1;right:-44px;top:-84px;width:150px;height:150px;border:1px solid #27d7f212;border-radius:50%;box-shadow:0 0 0 17px #27d7f207,0 0 0 34px #27d7f205;pointer-events:none}
-.daily-checkin-main{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.daily-checkin-copy{min-width:0}.daily-checkin-eyebrow,.daily-challenges-heading>div:first-child>span{display:block;margin-bottom:5px;color:#75e5f4;font-size:8px;font-weight:900;letter-spacing:.13em}
-.daily-checkin-copy h2,.daily-challenges-heading h2{margin:0;color:#fff;font-size:17px;font-weight:850;letter-spacing:-.035em;line-height:1.2}
-.daily-checkin-copy p,.daily-challenges-heading p{margin:5px 0 0;color:#b9c9d9;font-size:10px;line-height:1.45}
-.daily-checkin-streak{display:grid;justify-items:center;gap:3px;min-width:65px;padding:8px 10px;border:1px solid #27d7f233;border-radius:10px;background:#0b1522}
-.daily-checkin-streak strong{color:#27d7f2;font-size:24px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
-.daily-checkin-streak span{color:#b9c9d9;font-size:7px;font-weight:900;letter-spacing:.1em;white-space:nowrap}
-.daily-checkin-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:13px;padding-top:11px;border-top:1px solid #ffffff12}
-.daily-checkin-days{display:flex;align-items:center;gap:6px;min-width:0}
-.daily-checkin-day{display:grid;justify-items:center;gap:4px;min-width:23px;color:#8296aa}
-.daily-checkin-day span{font-size:7px;font-weight:800;text-transform:uppercase}
-.daily-checkin-day i{display:grid;place-items:center;width:21px;height:21px;border:1px solid #344b62;border-radius:7px;background:#1a2940;color:#9aabba;font-size:11px;font-style:normal}
-.daily-checkin-day.is-done i{border-color:#27d7f277;background:#123246;color:#27d7f2}
-.daily-checkin-day.is-today span{color:#27d7f2}
-.daily-checkin-day.is-loading i{opacity:.45}
-.daily-checkin-footer button{flex:0 0 auto;min-height:36px;padding:0 12px;border:1px solid #27d7f2;border-radius:8px;background:#27d7f2;color:#06131b;font-size:8px;font-weight:950;letter-spacing:.07em;cursor:pointer}
-.daily-checkin-footer button:disabled{opacity:.7;cursor:default}
-.daily-checkin-error{display:flex;align-items:center;justify-content:space-between;gap:9px;margin:9px 0 0;color:#ffb4a9;font-size:9px}.daily-checkin-error button{flex:none;min-height:28px;padding:0 9px;border:1px solid #27d7f255;border-radius:7px;background:#1a2940;color:#27d7f2;font-size:7px;font-weight:900}
-@media(max-width:420px){.daily-checkin,.daily-challenges{padding:13px}.daily-checkin-footer{align-items:flex-end}.daily-checkin-days{gap:4px}.daily-checkin-day{min-width:20px}.daily-checkin-day i{width:19px;height:19px}.daily-checkin-footer button{min-height:34px;padding:0 8px;font-size:7px}}
+.daily-checkin{position:relative;isolation:isolate;overflow:hidden;margin:0!important;padding:17px;border:1px solid #704d83;border-radius:15px;background:radial-gradient(ellipse at 94% 0%,#e982721b,transparent 43%),linear-gradient(145deg,#30243a 0%,#251c31 57%,#1b1927 100%);box-shadow:inset 0 1px #ffffff13,0 13px 30px #0004;color:#faf8fc}
+.daily-checkin:before{position:absolute;z-index:-1;inset:0;content:"";opacity:.26;background:repeating-linear-gradient(135deg,transparent 0 26px,#ffffff08 26px 27px);pointer-events:none}
+.daily-checkin-topline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.daily-checkin-topline>span:first-child{display:flex;align-items:center;gap:7px;color:#f1a18d;font-size:7px;font-weight:950;letter-spacing:.14em}
+.daily-checkin-topline>span:first-child i{width:6px;height:6px;border-radius:50%;background:#e98272;box-shadow:0 0 10px #e9827290}
+.daily-checkin-period{padding:5px 7px;border:1px solid #ffffff1a;border-radius:5px;background:#1b1724;color:#b9adbf;font-size:6px;font-weight:900;letter-spacing:.12em}
+.daily-checkin-hero{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 15px}
+.daily-checkin-copy{min-width:0;max-width:72%}
+.daily-checkin-kicker{display:block;margin-bottom:7px;color:#c7b6d8;font-size:7px;font-weight:900;letter-spacing:.12em}
+.daily-checkin-copy h2{margin:0;color:#fff;font:850 clamp(21px,5.7vw,27px)/1.04 Manrope,sans-serif;letter-spacing:-.045em}
+.daily-checkin-copy p{max-width:310px;margin:7px 0 0;color:#c8c0cf;font-size:9px;line-height:1.55}
+.daily-checkin-art{position:relative;display:grid;place-items:center;flex:0 0 76px;width:76px;height:76px;transform:rotate(-7deg);border:1px solid #e9827260;border-radius:18px;background:linear-gradient(145deg,#46334d,#292238);box-shadow:inset 0 1px #ffffff18,0 8px 20px #0003}
+.daily-checkin-art svg{position:relative;z-index:1;width:43px;height:43px;fill:none;stroke:#f1a18d;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.daily-checkin-orbit{position:absolute;inset:-8px;border:1px solid #e9827222;border-radius:23px;transform:rotate(12deg)}
+.daily-checkin-streakline{display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid #ffffff18;border-radius:10px;background:linear-gradient(100deg,#241a30,#2b2335)}
+.daily-checkin-streak-number{display:flex;align-items:baseline;gap:6px;flex:0 0 auto}
+.daily-checkin-streak-number strong{color:#f0a18c;font:900 30px/.9 Manrope,sans-serif;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
+.daily-checkin-streak-number span{color:#d8cbdc;font-size:6px;font-weight:950;letter-spacing:.1em}
+.daily-checkin-streak-note{display:flex;flex-direction:column;gap:3px;min-width:0;padding-left:11px;border-left:1px solid #ffffff20}
+.daily-checkin-streak-note b{color:#f7f2fa;font-size:8px;font-weight:850}
+.daily-checkin-streak-note small{color:#b7aabc;font-size:7px;line-height:1.4}
+.daily-checkin-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:13px 0}
+.daily-checkin-date{display:grid;justify-items:center;gap:5px;min-width:0;padding:8px 2px 7px;border:1px solid #ffffff17;border-radius:9px;background:#1a1724;text-align:center}
+.daily-checkin-date>span{color:#a99db2;font-size:6px;font-weight:900;letter-spacing:.06em}
+.daily-checkin-date>b{display:grid;place-items:center;width:25px;height:25px;border:1px solid #594667;border-radius:7px;background:#2b2037;color:#eee7f3;font:850 10px Manrope,sans-serif}
+.daily-checkin-date>small{min-height:8px;color:#82778c;font-size:5px;font-weight:900;letter-spacing:.04em}
+.daily-checkin-date.is-done{border-color:#8e675c;background:linear-gradient(160deg,#392b37,#261f2d)}
+.daily-checkin-date.is-done>b{border-color:#e98272;background:#e98272;color:#211522}
+.daily-checkin-date.is-done>small{color:#f0a18c}
+.daily-checkin-date.is-today{box-shadow:inset 0 0 0 1px #e9827270}
+.daily-checkin-date.is-today>span{color:#f0a18c}
+.daily-checkin-date.is-loading{opacity:.55}
+.daily-checkin-action{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px;padding:0 14px;border:1px solid #f19b86;border-radius:9px;background:linear-gradient(105deg,#e98272,#f0a087);color:#211522;box-shadow:0 6px 16px #0003,inset 0 1px #ffffff55;font-size:9px;font-weight:950;letter-spacing:.06em}
+.daily-checkin-action b{display:grid;place-items:center;width:25px;height:25px;border:1px solid #21152235;border-radius:7px;font-size:15px}
+.daily-checkin-action:disabled{border-color:#6b8b79;background:linear-gradient(105deg,#315346,#284538);color:#e3f2e9;box-shadow:none;cursor:default}
+.daily-checkin-action:disabled b{border-color:#ffffff25}
+.daily-checkin-error{display:flex;align-items:center;justify-content:space-between;gap:9px;margin:10px 0 0;color:#ffb4a8;font-size:8px}
+.daily-checkin-error button{flex:none;min-height:28px;padding:0 9px;border:1px solid #e9827266;border-radius:7px;background:#33233b;color:#f3a18d;font-size:7px;font-weight:900}
+@media(max-width:370px){.daily-checkin{padding:13px}.daily-checkin-art{flex-basis:63px;width:63px;height:63px}.daily-checkin-art svg{width:36px;height:36px}.daily-checkin-calendar{gap:4px}.daily-checkin-date{padding:7px 1px 6px}.daily-checkin-date>b{width:22px;height:22px}}
