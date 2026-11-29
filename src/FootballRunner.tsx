@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type createAdHandler from "monetag-tg-sdk";
+import type { RewardCelebrationData } from "./RewardCelebration";
 import { RunnerEngine } from "./football-runner/RunnerEngine";
 import BrandMark from "./BrandMark";
 import AvatarDiagnostic from "./AvatarDiagnostic";
@@ -14,7 +15,7 @@ import {
 import type { RunnerControls, RunnerHud, RunnerPhase, RunnerRecords, RunnerSummary } from "./football-runner/types";
 import "./FootballRunner.css";
 
-type Props = { telegramUser: TelegramUser | null; onBack: () => void; preview?: boolean; adHandler?: ReturnType<typeof createAdHandler> | null; adZone?:number|null };
+type Props = { telegramUser: TelegramUser | null; onBack: () => void; onReward?: (reward: RewardCelebrationData) => void; preview?: boolean; adHandler?: ReturnType<typeof createAdHandler> | null; adZone?:number|null };
 const RUNNER_SHARING_ENABLED = false;
 
 async function createRunnerShareCard(summary:RunnerSummary,playerName:string,avatarUrl?:string):Promise<File>{
@@ -44,7 +45,7 @@ const EMPTY_HUD: RunnerHud = { distance: 0, points: 0, balls: 0, speed: 1 };
 const EMPTY_RECORDS: RunnerRecords = { bestDistance: 0, bestPoints: 0, totalRuns: 0, recentRuns: [] };
 
 
-export default function FootballRunner({ telegramUser, onBack, preview = false, adHandler = null, adZone = null }: Props) {
+export default function FootballRunner({ telegramUser, onBack, onReward, preview = false, adHandler = null, adZone = null }: Props) {
   const initData = window.Telegram?.WebApp?.initData || "";
   useEffect(() => { if (preview || !telegramUser || !initData) return; const ping = () => { void fetch("/api/game-presence", { method: "POST", headers: { "content-type": "application/json", "x-telegram-init-data": initData }, body: JSON.stringify({ game_key: "football_runner" }), keepalive: true }).catch(() => {}); }; ping(); const timer = window.setInterval(ping, 60000); return () => window.clearInterval(timer); }, [preview, telegramUser, initData]);
   const avatarDiagnostic = window.location.pathname === "/avatar-diagnostic" || new URLSearchParams(window.location.search).get("avatar-test") === "1";
@@ -322,15 +323,15 @@ export default function FootballRunner({ telegramUser, onBack, preview = false, 
       const showAd = runnerAdHandlerRef.current;
       if(!showAd)throw new Error("Rewarded ads are not ready yet. Please try again.");
       const result = await showAd({ type: "end", ymid, requestVar: placement }) as { reward_event_type?: string } | undefined;
-      if(result?.reward_event_type==="valued"){setRunnerAdCooldownUntil(Date.now()+1200000);setRunnerAdsRemainingToday(current=>Math.max(0,current-1));if(placement==="runner_lobby_gt")setRunnerLobbyAdAvailable(false);else setRunnerBonusAdsRemaining(current=>Math.max(0,current-1));}
+      
       if(placement==="runner_lobby_gt"){const nextYmid="runner_lobby_"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_lobby_gt=nextYmid;void showAd({type:"preload",ymid:nextYmid,requestVar:placement,timeout:8}).catch(()=>{});}
-      if (result?.reward_event_type !== "valued") {
+      if (result?.reward_event_type === "non_valued") {
         if(placement==="runner_run_sethis"){const nextYmid="runner_run_"+completedRunIdRef.current+"_u"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_run_sethis=nextYmid;void showAd({type:"preload",ymid:nextYmid,requestVar:placement,timeout:8}).catch(()=>{});}
         setRunnerAdMessage(result?.reward_event_type === "non_valued" ? "This ad did not qualify for a reward. No bonus was issued." : "Ad closed. No bonus was issued.");
         if (placement === "runner_run_sethis") setRunnerRunAdUsed(false);
         return;
       }
-      setRunnerAdMessage("Ad completed. Waiting for server confirmation…");
+      setRunnerAdMessage("Ad completed. Verifying your reward…");
       for (let attempt = 0; attempt < 40; attempt += 1) {
         const rr = await fetch("/api/ads/rewards", { headers: { "x-telegram-init-data": initData }, cache: "no-store" });
         if (rr.ok) {
@@ -340,6 +341,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false, 
             const walletResponse=await fetch("/api/wallet",{headers:{"x-telegram-init-data":initData},cache:"no-store"});
             if(walletResponse.ok){const walletData=await walletResponse.json();if(walletData.wallet)window.dispatchEvent(new CustomEvent("sethis:wallet-updated",{detail:walletData.wallet}));}
             const amount=Math.max(0,Number(confirmed.reward_amount)||0);
+            onReward?.({amount,token:placement==="runner_run_sethis"?"SETHIS":"GT",source:placement==="runner_run_sethis"?"Football Runner extra run reward":"Football Runner daily ad bonus"});
             if(placement==="runner_run_sethis"){setSummary(current=>current?{...current,sethis:current.sethis+amount}:current);setRunnerAdMessage("Bonus credited: +"+amount.toLocaleString()+" SETHIS. Your wallet has been updated.");}
             else{setRunnerLobbyAdAvailable(false);setRunnerAdMessage("Daily bonus credited: +"+amount.toLocaleString()+" GT. Your wallet has been updated.");}
             const latest=await fetch("/api/ads/status",{headers:{"x-telegram-init-data":initData},cache:"no-store"});if(latest.ok){const v=await latest.json();setRunnerLobbyAdAvailable(Boolean(v.runner_lobby_available));setRunnerBonusAdsRemaining(Math.max(0,Number(v.runner_run_bonus_remaining)||0));setRunnerAdsRemainingToday(Math.max(0,Number(v.remaining_today)||0));setRunnerAdCooldownUntil(Date.now()+Math.max(0,Number(v.cooldown_seconds)||0)*1000);setRunnerAdStatusLoaded(true);}
@@ -351,6 +353,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false, 
             const claim = await cr.json();
             if (!cr.ok) throw new Error(claim.error || "The ad reward could not be claimed.");
             const amount = Math.max(0, Number(claim.reward?.amount) || 0);
+            onReward?.({amount,token:placement==="runner_run_sethis"?"SETHIS":"GT",source:placement==="runner_run_sethis"?"Football Runner extra run reward":"Football Runner daily ad bonus"});
             if (claim.wallet) window.dispatchEvent(new CustomEvent("sethis:wallet-updated", { detail: claim.wallet }));
             if (placement === "runner_run_sethis") {
               setSummary(current => current ? { ...current, sethis: current.sethis + amount } : current);
@@ -364,7 +367,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false, 
             return;
           }
         }
-        await new Promise(resolve => window.setTimeout(resolve, 1500));
+        await new Promise(resolve => window.setTimeout(resolve, 500));
       }
       setRunnerAdMessage("Your ad was completed. Monetag confirmation is processing. Any verified reward will appear in your pending ad rewards.");
     } catch (error) {
@@ -550,7 +553,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false, 
                   <p>One collision ends the run. Watch the route ahead and keep a safe lane open.</p>
                 </section>}
                 {!preview&&<div className="runner-entry-note"><b>{runnerAccessUnlocked?"ACCESS UNLOCKED TODAY":"500 GT DAILY ACCESS"}</b><span>{runnerAccessUnlocked?"Repeat runs are free for the rest of today.":"Pay once to unlock unlimited runs for today."} Earn SETHIS from verified performance. Less-active accounts have a starter daily limit; consistently active players unlock uncapped performance rewards.</span></div>}
-                {!preview && <button type="button" className="runner-ad-optional" onClick={() => void watchRunnerAd("runner_lobby_gt")} disabled={runnerAdBusy || !runnerAdStatusLoaded || !runnerLobbyAdAvailable || !adZone}>{runnerAdBusy ? "OPENING REWARDED AD…" : !adZone ? "REWARDED ADS UNAVAILABLE" : !runnerAdStatusLoaded ? "CHECKING DAILY BONUS…" : runnerLobbyAdAvailable ? "▶  WATCH AD · GET 100 GT" : "DAILY AD BONUS CLAIMED"}</button>}
+                {!preview && <button type="button" className="runner-ad-optional" onClick={() => void watchRunnerAd("runner_lobby_gt")} disabled={runnerAdBusy || !runnerAdStatusLoaded || !runnerLobbyAdAvailable || !adZone}>{runnerAdBusy ? "VERIFYING REWARD…" : !adZone ? "REWARDED ADS UNAVAILABLE" : !runnerAdStatusLoaded ? "CHECKING DAILY BONUS…" : runnerLobbyAdAvailable ? "▶  WATCH AD · GET 100 GT" : "DAILY AD BONUS CLAIMED"}</button>}
                 {runnerAdMessage && phase === "ready" && <p className="runner-ad-status" role="status">{runnerAdMessage}</p>}
                 <div className="runner-ready-actions">
                   <button onClick={requestStart} disabled={startBusy || savingRun}>{savingRun?"SAVING RESULT…":startBusy?"PREPARING RUN…":"START RUN"}</button>
@@ -583,7 +586,7 @@ export default function FootballRunner({ telegramUser, onBack, preview = false, 
                     <div><small>FOOTBALLS</small><b>{summary.balls.toLocaleString()}</b></div>
                   </section>
                   <section className="runner-sethis-earned-card" aria-label="SETHIS earned this run"><BrandMark className="runner-earned-coin" /><div><small>SETHIS REWARD</small><strong>+{summary.sethis.toLocaleString()} <em>SETHIS</em></strong><span>{preview?"Practice runs do not earn wallet rewards.":savingRun?"Your reward is being confirmed.":summary.sethis>0?"Credited to your SETHIS wallet.":"No SETHIS reward was earned on this run."}</span></div></section>
-                  {!preview && <section className="runner-ad-bonus-card" aria-label="Optional SETHIS ad bonus"><div><small>OPTIONAL EXTRA REWARD</small><strong>+2 SETHIS</strong><span>Watch one rewarded ad to add a little extra to this completed run. Your normal reward is already safe.</span></div><button type="button" onClick={() => void watchRunnerAd("runner_run_sethis")} disabled={runnerAdBusy || runnerRunAdUsed || savingRun || !runnerAdStatusLoaded || runnerBonusAdsRemaining <= 0 || !adZone}>{runnerAdBusy ? "VERIFYING…" : runnerRunAdUsed ? "BONUS AD USED" : !adZone ? "AD UNAVAILABLE" : !runnerAdStatusLoaded ? "CHECKING…" : runnerBonusAdsRemaining <= 0 ? "DAILY LIMIT REACHED" : "▶  WATCH AD"}</button></section>}
+                  {!preview && <section className="runner-ad-bonus-card" aria-label="Optional SETHIS ad bonus"><div><small>OPTIONAL EXTRA REWARD</small><strong>+2 SETHIS</strong><span>Watch one rewarded ad to add a little extra to this completed run. Your normal reward is already safe.</span></div><button type="button" onClick={() => void watchRunnerAd("runner_run_sethis")} disabled={runnerAdBusy || runnerRunAdUsed || savingRun || !runnerAdStatusLoaded || runnerBonusAdsRemaining <= 0 || !adZone}>{runnerAdBusy ? "VERIFYING REWARD…" : runnerRunAdUsed ? "BONUS AD USED" : !adZone ? "AD UNAVAILABLE" : !runnerAdStatusLoaded ? "CHECKING…" : runnerBonusAdsRemaining <= 0 ? "DAILY LIMIT REACHED" : "▶  WATCH AD"}</button></section>}
                   {runnerAdMessage && phase === "over" && <p className="runner-ad-status" role="status">{runnerAdMessage}</p>}
                   <p>{preview ? "Practice run only · no account rewards." : savingRun ? "Saving your run…" : runSaveStatus || "Your run has been recorded."}</p>
                   <button type="button" className="runner-share-compact-button" aria-label="Share your Football Runner scorecard" onClick={shareRun} disabled={preview||savingRun||sharePreparing||shareCardBusy}>
