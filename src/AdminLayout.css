@@ -263,3 +263,11 @@
 .task-admin-tabs{display:flex;gap:8px;padding:5px;margin:12px 0;border:1px solid #ffffff14;border-radius:12px;background:#211722}
 .task-admin-tabs button{flex:1;min-height:40px;padding:9px 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:#bbaebb;font-size:10px;font-weight:900;letter-spacing:.07em;cursor:pointer}
 .task-admin-tabs button.active{border-color:#e9827245;background:#482b34;color:#fff}
+
+.admin-broadcast-image-preview{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid rgba(39,215,242,.22);border-radius:11px;background:#10202d}
+.admin-broadcast-image-preview img{width:88px;height:76px;object-fit:cover;border-radius:8px;background:#0b1220}
+.admin-broadcast-image-preview>div{display:grid;gap:5px;min-width:0}
+.admin-broadcast-image-preview b{font-size:10px;color:#27d7f2}
+.admin-broadcast-image-preview small{font-size:9px;color:#a7bac9}
+.admin-broadcast-image-preview button{justify-self:start;padding:7px 9px;border:1px solid #ffffff20;border-radius:7px;background:#302330;color:#ffb2a9;font-size:8px;font-weight:900}
+.admin-telegram-media-fields input[type=file]{display:block;width:100%;max-width:100%;padding:10px;border:1px dashed #27d7f255;border-radius:9px;background:#101c2b;color:#eaf4fb;font-size:11px}
