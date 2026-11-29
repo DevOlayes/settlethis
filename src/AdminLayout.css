@@ -188,3 +188,24 @@
 .admin-telegram-media-fields small,.admin-telegram-button-fields small{font-size:9px;color:#a99aaa;line-height:1.5}
 .admin-telegram-button-fields>div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(max-width:620px){.admin-telegram-button-fields>div{grid-template-columns:1fr}}
+
+.task-claim-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}
+.task-claim-summary article{display:grid;gap:6px;padding:13px;border:1px solid #ffffff14;border-radius:11px;background:#211822}
+.task-claim-summary small{font-size:8px;font-weight:900;letter-spacing:.08em;color:#bcaaba}
+.task-claim-summary b{font-size:22px;color:#fff;font-variant-numeric:tabular-nums}
+.task-claim-filters{display:flex;gap:7px;overflow-x:auto;padding:3px 0 10px}
+.task-claim-filters button{flex:none;padding:9px 11px;border:1px solid #ffffff18;border-radius:8px;background:#211822;color:#bcaaba;font-size:9px;font-weight:900;white-space:nowrap}
+.task-claim-filters button.active{border-color:#e9827245;background:#482b34;color:#fff}
+.admin-task-catalogue{display:grid;gap:15px;margin-top:26px;padding-top:22px;border-top:1px solid #ffffff20}
+.admin-task-catalogue-list{display:grid;gap:8px}
+.admin-task-catalogue-list article{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:10px;padding:12px;border:1px solid #ffffff14;border-radius:11px;background:#211822}
+.admin-task-catalogue-list article>div{display:grid;gap:5px;min-width:0}
+.admin-task-catalogue-list b{font-size:11px;color:#fff}
+.admin-task-catalogue-list small{font-size:8px;color:#a99aaa}
+.admin-task-catalogue-list p{margin:0;color:#c8bac9;font-size:10px;line-height:1.5}
+.admin-task-catalogue-list strong{color:#f3a18c;font-size:10px}
+.admin-task-catalogue-list>article>span{font-size:8px;font-weight:900}
+.admin-task-catalogue-list>article>span.active{color:#8de0b1}.admin-task-catalogue-list>article>span.inactive{color:#a99aaa}
+.admin-task-catalogue-list button{padding:8px 10px;border:1px solid #ffffff1a;border-radius:8px;background:#302330;color:#fff;font-size:8px;font-weight:900}
+.admin-task-catalogue-actions{display:flex;gap:9px;flex-wrap:wrap}
+@media(max-width:640px){.task-claim-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-task-catalogue-list article{grid-template-columns:minmax(0,1fr) auto;align-items:start}.admin-task-catalogue-list article>div{grid-column:1/-1}.admin-task-catalogue-list article>span{grid-column:1}.admin-task-catalogue-list button{grid-row:2}}
