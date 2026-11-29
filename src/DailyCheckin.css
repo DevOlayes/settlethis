@@ -20,5 +20,5 @@
 .daily-checkin-day.is-loading i{opacity:.45}
 .daily-checkin-footer button{flex:0 0 auto;min-height:36px;padding:0 12px;border:1px solid #27d7f2;border-radius:8px;background:#27d7f2;color:#06131b;font-size:8px;font-weight:950;letter-spacing:.07em;cursor:pointer}
 .daily-checkin-footer button:disabled{opacity:.7;cursor:default}
-.daily-checkin-error{margin:9px 0 0;color:#ffb4a9;font-size:9px}
+.daily-checkin-error{display:flex;align-items:center;justify-content:space-between;gap:9px;margin:9px 0 0;color:#ffb4a9;font-size:9px}.daily-checkin-error button{flex:none;min-height:28px;padding:0 9px;border:1px solid #27d7f255;border-radius:7px;background:#1a2940;color:#27d7f2;font-size:7px;font-weight:900}
 @media(max-width:420px){.daily-checkin,.daily-challenges{padding:13px}.daily-checkin-footer{align-items:flex-end}.daily-checkin-days{gap:4px}.daily-checkin-day{min-width:20px}.daily-checkin-day i{width:19px;height:19px}.daily-checkin-footer button{min-height:34px;padding:0 8px;font-size:7px}}
