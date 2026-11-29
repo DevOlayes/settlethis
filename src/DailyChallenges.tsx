@@ -13,7 +13,15 @@ export default function DailyChallenges(){
   catch(e){setError(e instanceof Error?e.message:"Challenges are temporarily unavailable.");}
   finally{setLoading(false);}
  },[]);
- useEffect(()=>{void load();const onVisible=()=>{if(document.visibilityState==="visible")void load();};document.addEventListener("visibilitychange",onVisible);return()=>document.removeEventListener("visibilitychange",onVisible);},[load]);
+ useEffect(()=>{
+  void load();
+  const onVisible=()=>{if(document.visibilityState==="visible")void load();};
+  const onGameActivity=()=>{if(document.visibilityState==="visible")void load();};
+  const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void load();},15000);
+  document.addEventListener("visibilitychange",onVisible);
+  window.addEventListener("sethis:game-activity-updated",onGameActivity);
+  return()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",onVisible);window.removeEventListener("sethis:game-activity-updated",onGameActivity);};
+ },[load]);
  if(!window.Telegram?.WebApp?.initData)return null;
  return <section className="daily-challenges task-retention-card" aria-label="Daily and weekly challenges">
   <header className="daily-challenges-heading"><div><span>DAILY & WEEKLY GOALS</span><h2>Your challenges</h2><p>Progress updates from your completed games.</p></div><div className="daily-challenges-live"><i/> ROTATES DAILY</div></header>
