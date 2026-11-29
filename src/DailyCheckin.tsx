@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./DailyCheckin.css";
 
 type CheckinState = {
@@ -20,6 +20,8 @@ export default function DailyCheckin({ onReward }: { onReward?: (wallet:{ct_bala
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const onRewardRef = useRef(onReward);
+  useEffect(() => { onRewardRef.current = onReward; }, [onReward]);
 
   const load = useCallback(async () => {
     const initData = window.Telegram?.WebApp?.initData;
@@ -30,13 +32,13 @@ export default function DailyCheckin({ onReward }: { onReward?: (wallet:{ct_bala
       const data = await response.json();
       if (!response.ok || !Array.isArray(data?.days) || typeof data?.today !== "string") throw new Error(data?.error || "Your check-in could not be loaded.");
       setState(data as CheckinState);
-      if(data.reward_new && data.wallet) onReward?.(data.wallet,Number(data.today_reward)||0);
+      if(data.reward_new && data.wallet) onRewardRef.current?.(data.wallet,Number(data.today_reward)||0);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Your check-in could not be loaded.");
     } finally {
       setLoading(false);
     }
-  }, [onReward]);
+  }, []);
 
   useEffect(() => {
     void load();
@@ -55,7 +57,7 @@ export default function DailyCheckin({ onReward }: { onReward?: (wallet:{ct_bala
       const data = await response.json();
       if (!response.ok || !Array.isArray(data?.days) || typeof data?.today !== "string") throw new Error(data?.error || "Check-in could not be recorded.");
       setState(data as CheckinState);
-      if(data.reward_new && data.wallet) onReward?.(data.wallet,Number(data.today_reward)||0);
+      if(data.reward_new && data.wallet) onRewardRef.current?.(data.wallet,Number(data.today_reward)||0);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Check-in could not be recorded.");
     } finally {
