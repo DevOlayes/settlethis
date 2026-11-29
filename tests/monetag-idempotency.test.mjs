@@ -28,6 +28,14 @@ test("maps the Football Runner completed-run bonus to 2 SETHIS", () => {
   if(result.ok) assert.deepEqual(result.value,{eventId:event,userId:"123456789",zoneId:"12269852",placement:"runner_run_sethis",token:"SETHIS",amount:2,balanceField:"sethis_balance",idempotencyKey:"monetag:"+event});
 });
 
+test("recovers Telegram identity from Runner ymid when Monetag omits telegram_id", () => {
+  const runId="12345678-1234-1234-1234-123456789abc";
+  const event="runner_run_"+runId+"_123456789_1700000000000_abcdef123456";
+  const result=parseMonetagPostback({ymid:event,reward_event_type:"valued",telegram_id:"",zone_id:"12269852",request_var:"runner_run_sethis"},"12269852");
+  assert.equal(result.ok,true);
+  if(result.ok)assert.equal(result.value.userId,"123456789");
+});
+
 test("rejects non-valued events and malformed event or Telegram IDs", () => {
   assert.equal(parseMonetagPostback({ymid:"st_123456789_1700000000000_abcdef123456",reward_event_type:"valued",telegram_id:"",zone_id:"12269852",request_var:"home_ct"},"12269852").ok,true);
   assert.equal(parseMonetagPostback({ymid:"st_123456789_1700000000000_abcdef123456",reward_event_type:"valued",telegram_id:"987654321",zone_id:"12269852",request_var:"home_ct"},"12269852").ok,false);
