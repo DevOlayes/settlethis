@@ -1,21 +1,24 @@
-.daily-checkin{position:relative;isolation:isolate;overflow:hidden;margin:0 0 22px;padding:19px 20px 15px;border:1px solid rgba(39,215,242,.2);border-radius:18px;background:radial-gradient(ellipse at 92% 0%,rgba(39,215,242,.12),transparent 42%),linear-gradient(125deg,#121d2e 0%,#0e1929 62%,#101d30 100%);box-shadow:0 14px 36px rgba(0,0,0,.18);color:#f8fafc}
-.daily-checkin:after{content:"";position:absolute;z-index:-1;right:-36px;top:-74px;width:190px;height:190px;border:1px solid rgba(39,215,242,.09);border-radius:50%;box-shadow:0 0 0 22px rgba(39,215,242,.025),0 0 0 48px rgba(39,215,242,.018)}
-.daily-checkin-main{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.daily-checkin-copy{min-width:0}.daily-checkin-eyebrow{display:block;margin-bottom:7px;color:#27d7f2;font-size:9px;font-weight:900;letter-spacing:.16em}
-.daily-checkin-copy h2{margin:0;color:#fff;font-size:clamp(17px,3vw,21px);font-weight:850;letter-spacing:-.035em;line-height:1.2}
-.daily-checkin-copy p{margin:6px 0 0;color:#c5d0dc;font-size:11px;line-height:1.45}
-.daily-checkin-streak{display:grid;justify-items:center;gap:3px;min-width:70px;padding:9px 12px;border:1px solid rgba(39,215,242,.2);border-radius:13px;background:rgba(7,19,32,.56)}
-.daily-checkin-streak strong{color:#27d7f2;font-size:25px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
-.daily-checkin-streak span{color:#b9c7d5;font-size:7px;font-weight:900;letter-spacing:.1em;white-space:nowrap}
-.daily-checkin-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:17px;padding-top:13px;border-top:1px solid rgba(255,255,255,.08)}
-.daily-checkin-days{display:flex;align-items:center;gap:7px;min-width:0}
-.daily-checkin-day{display:grid;justify-items:center;gap:4px;min-width:25px;color:#8292a5}
-.daily-checkin-day span{font-size:8px;font-weight:800;text-transform:uppercase}
-.daily-checkin-day i{display:grid;place-items:center;width:22px;height:22px;border:1px solid #34465a;border-radius:50%;background:#1a2940;color:#8fa1b4;font-size:12px;font-style:normal}
-.daily-checkin-day.is-done i{border-color:rgba(39,215,242,.5);background:rgba(39,215,242,.14);color:#27d7f2}
+/* Retention cards are displayed inside Tasks and follow the SETHIS navy/slate/cyan system. */
+.task-retention-zone{display:grid;gap:12px;margin:16px 0 22px}
+.task-retention-zone .task-zone-label{margin:0 2px 1px}
+.daily-checkin,.daily-challenges{position:relative;isolation:isolate;overflow:hidden;margin:0!important;padding:15px;border:1px solid #31516b;border-radius:14px;background:radial-gradient(ellipse at 92% 0%,#27d7f21a,transparent 48%),linear-gradient(145deg,#172b42 0%,#121d2e 62%,#0b1220 100%);box-shadow:inset 0 1px #ffffff10,0 8px 20px #0003;color:#f8fafc}
+.daily-checkin:after,.daily-challenges:after{content:"";position:absolute;z-index:-1;right:-44px;top:-84px;width:150px;height:150px;border:1px solid #27d7f212;border-radius:50%;box-shadow:0 0 0 17px #27d7f207,0 0 0 34px #27d7f205;pointer-events:none}
+.daily-checkin-main{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.daily-checkin-copy{min-width:0}.daily-checkin-eyebrow,.daily-challenges-heading>div:first-child>span{display:block;margin-bottom:5px;color:#75e5f4;font-size:8px;font-weight:900;letter-spacing:.13em}
+.daily-checkin-copy h2,.daily-challenges-heading h2{margin:0;color:#fff;font-size:17px;font-weight:850;letter-spacing:-.035em;line-height:1.2}
+.daily-checkin-copy p,.daily-challenges-heading p{margin:5px 0 0;color:#b9c9d9;font-size:10px;line-height:1.45}
+.daily-checkin-streak{display:grid;justify-items:center;gap:3px;min-width:65px;padding:8px 10px;border:1px solid #27d7f233;border-radius:10px;background:#0b1522}
+.daily-checkin-streak strong{color:#27d7f2;font-size:24px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+.daily-checkin-streak span{color:#b9c9d9;font-size:7px;font-weight:900;letter-spacing:.1em;white-space:nowrap}
+.daily-checkin-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:13px;padding-top:11px;border-top:1px solid #ffffff12}
+.daily-checkin-days{display:flex;align-items:center;gap:6px;min-width:0}
+.daily-checkin-day{display:grid;justify-items:center;gap:4px;min-width:23px;color:#8296aa}
+.daily-checkin-day span{font-size:7px;font-weight:800;text-transform:uppercase}
+.daily-checkin-day i{display:grid;place-items:center;width:21px;height:21px;border:1px solid #344b62;border-radius:7px;background:#1a2940;color:#9aabba;font-size:11px;font-style:normal}
+.daily-checkin-day.is-done i{border-color:#27d7f277;background:#123246;color:#27d7f2}
 .daily-checkin-day.is-today span{color:#27d7f2}
-.daily-checkin-footer button{flex:0 0 auto;min-height:39px;padding:0 15px;border:0;border-radius:10px;background:#27d7f2;color:#06131b;font-size:9px;font-weight:950;letter-spacing:.08em;cursor:pointer;transition:transform .18s ease,filter .18s ease}
-.daily-checkin-footer button:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.06)}
-.daily-checkin-footer button:disabled{opacity:.72;cursor:default}
-.daily-checkin-error{margin:10px 0 0;color:#ffb4a9;font-size:10px}
-@media(max-width:480px){.daily-checkin{padding:16px 14px 13px;margin-bottom:18px;border-radius:15px}.daily-checkin-footer{align-items:flex-end}.daily-checkin-days{gap:4px}.daily-checkin-day{min-width:22px}.daily-checkin-day i{width:20px;height:20px}.daily-checkin-footer button{min-height:37px;padding:0 10px;font-size:8px}}
+.daily-checkin-day.is-loading i{opacity:.45}
+.daily-checkin-footer button{flex:0 0 auto;min-height:36px;padding:0 12px;border:1px solid #27d7f2;border-radius:8px;background:#27d7f2;color:#06131b;font-size:8px;font-weight:950;letter-spacing:.07em;cursor:pointer}
+.daily-checkin-footer button:disabled{opacity:.7;cursor:default}
+.daily-checkin-error{margin:9px 0 0;color:#ffb4a9;font-size:9px}
+@media(max-width:420px){.daily-checkin,.daily-challenges{padding:13px}.daily-checkin-footer{align-items:flex-end}.daily-checkin-days{gap:4px}.daily-checkin-day{min-width:20px}.daily-checkin-day i{width:19px;height:19px}.daily-checkin-footer button{min-height:34px;padding:0 8px;font-size:7px}}
