@@ -259,3 +259,4 @@
 .community-link-admin-list button{padding:8px 9px;border:1px solid #ffffff1a;border-radius:8px;background:#302330;color:#fff;font-size:8px;font-weight:900}
 .community-link-admin-list button.danger{border-color:#b55c5c55;color:#f2a5a5}
 @media(max-width:640px){.community-link-admin-list article{grid-template-columns:minmax(0,1fr) auto auto;align-items:start}.community-link-admin-list article>div{grid-column:1/-1}.community-link-admin-list article>span{grid-column:1}.community-link-admin-list button{grid-row:2}}
+.admin-task-catalogue-list>article>span.system{color:#83d9eb}
