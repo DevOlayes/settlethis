@@ -11,6 +11,8 @@ type CheckinState = {
   today_reward: number;
   today_streak_day: number;
   reward_credited?: boolean;
+  reward_new?: boolean;
+  wallet?: {ct_balance:number;sethis_balance:number};
 };
 
 export default function DailyCheckin({ onReward }: { onReward?: (wallet:{ct_balance:number;sethis_balance:number},amount:number)=>void }) {
@@ -34,7 +36,7 @@ export default function DailyCheckin({ onReward }: { onReward?: (wallet:{ct_bala
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [onReward]);
 
   useEffect(() => {
     void load();
@@ -53,6 +55,7 @@ export default function DailyCheckin({ onReward }: { onReward?: (wallet:{ct_bala
       const data = await response.json();
       if (!response.ok || !Array.isArray(data?.days) || typeof data?.today !== "string") throw new Error(data?.error || "Check-in could not be recorded.");
       setState(data as CheckinState);
+      if(data.reward_new && data.wallet) onReward?.(data.wallet,Number(data.today_reward)||0);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Check-in could not be recorded.");
     } finally {
@@ -84,7 +87,7 @@ export default function DailyCheckin({ onReward }: { onReward?: (wallet:{ct_bala
     </div>
     <div className="daily-checkin-streakline">
       <div className="daily-checkin-streak-number"><strong>{loading ? "—" : state?.streak ?? 0}</strong><span>DAY STREAK</span></div>
-      <div className="daily-checkin-streak-note"><b>{state?.checked_in_today && state.today_reward > 0 ? "+"+state.today_reward.toLocaleString()+" SETHIS collected" : "+"+todayReward.toLocaleString()+" SETHIS waiting today"}</b><small>{loading ? "Loading your activity…" : state?.checked_in_today && state.today_reward > 0 ? "Your next reward unlocks tomorrow." : "Day "+activeDay+" of 7 · Day 7 pays 100 SETHIS."}</small></div>
+      <div className="daily-checkin-streak-note"><b>{state?.checked_in_today && state.today_reward > 0 ? "+"+state.today_reward.toLocaleString()+" SETHIS collected" : "+"+todayReward.toLocaleString()+" SETHIS waiting today"}</b><small>{loading ? "Loading your activity…" : state?.checked_in_today && state.today_reward > 0 ? "Your next reward unlocks tomorrow." : "Day "+activeDay+" of 7 · Day 7 pays 500 SETHIS."}</small></div>
     </div>
     <div className="daily-checkin-calendar" aria-label="Seven-day SETHIS reward ladder">
       {rewards.map((amount,index)=>{const day=index+1,claimed=!loading&&day<=claimedThrough,isCurrent=!loading&&day===activeDay&&!(state?.checked_in_today&&state.today_reward>0);return <div className={"daily-checkin-date"+(claimed?" is-done":"")+(isCurrent?" is-today":"")+(day===7?" is-grand-prize":"")+(loading?" is-loading":"")} key={day}>
