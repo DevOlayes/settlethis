@@ -260,3 +260,6 @@
 .community-link-admin-list button.danger{border-color:#b55c5c55;color:#f2a5a5}
 @media(max-width:640px){.community-link-admin-list article{grid-template-columns:minmax(0,1fr) auto auto;align-items:start}.community-link-admin-list article>div{grid-column:1/-1}.community-link-admin-list article>span{grid-column:1}.community-link-admin-list button{grid-row:2}}
 .admin-task-catalogue-list>article>span.system{color:#83d9eb}
+.task-admin-tabs{display:flex;gap:8px;padding:5px;margin:12px 0;border:1px solid #ffffff14;border-radius:12px;background:#211722}
+.task-admin-tabs button{flex:1;min-height:40px;padding:9px 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:#bbaebb;font-size:10px;font-weight:900;letter-spacing:.07em;cursor:pointer}
+.task-admin-tabs button.active{border-color:#e9827245;background:#482b34;color:#fff}
