@@ -456,14 +456,18 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
   const admin=await editorialAdmin(request,env);if(!admin)return json({error:"A valid browser administrator session is required."},401);
   if(!env.TELEGRAM_BOT_TOKEN)return json({error:"Telegram bot messaging is not configured."},503);
   try{
-   const body=await request.json() as {message?:unknown;after_id?:unknown};
-   const message=typeof body.message==="string"?body.message.trim():"",afterId=typeof body.after_id==="string"?body.after_id:"";
-   if(message.length<2||message.length>3500)return json({error:"Write a broadcast message between 2 and 3,500 characters."},400);
+   const body=await request.json() as {message?:unknown;after_id?:unknown;photo_url?:unknown;button_text?:unknown;button_url?:unknown};
+   const message=typeof body.message==="string"?body.message.trim():"",afterId=typeof body.after_id==="string"?body.after_id:"",photoUrl=typeof body.photo_url==="string"?body.photo_url.trim():"",buttonText=textField(body.button_text,48),buttonUrl=typeof body.button_url==="string"?body.button_url.trim():"";
+   if(message.length<2||message.length>(photoUrl?1024:3500))return json({error:photoUrl?"Photo captions must be between 2 and 1,024 characters.":"Write a broadcast message between 2 and 3,500 characters."},400);
+   if(photoUrl&&!secureUrl(photoUrl))return json({error:"Use a valid HTTPS image URL."},400);
+   if(Boolean(buttonText)!==Boolean(buttonUrl)||buttonText.length>48||(buttonUrl&&!secureUrl(buttonUrl)))return json({error:"Add both a button label and a valid HTTPS button destination, or leave both empty."},400);
+   const replyMarkup=buttonText?{inline_keyboard:[[{text:buttonText,url:buttonUrl}]]}:undefined;
    const rows=await env.DB.prepare("SELECT telegram_user_id FROM telegram_bot_members WHERE broadcast_opt_in=1 AND telegram_user_id>? ORDER BY telegram_user_id LIMIT 20").bind(afterId).all<{telegram_user_id:string}>();
    let sent=0,failed=0,removed=0;
    for(const row of rows.results){
     try{
-     const response=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:row.telegram_user_id,text:message,disable_web_page_preview:true})});
+     const endpoint=photoUrl?"sendPhoto":"sendMessage",payload=photoUrl?{chat_id:row.telegram_user_id,photo:photoUrl,caption:message,reply_markup:replyMarkup}:{chat_id:row.telegram_user_id,text:message,disable_web_page_preview:true,reply_markup:replyMarkup};
+     const response=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/"+endpoint,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
      const result=await response.json() as {ok?:boolean;error_code?:number};
      if(response.ok&&result.ok===true)sent++;
      else{failed++;if(result.error_code===403){await env.DB.prepare("UPDATE telegram_bot_members SET broadcast_opt_in=0,stopped_at=COALESCE(stopped_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE telegram_user_id=?").bind(row.telegram_user_id).run();removed++;}}
