@@ -271,3 +271,9 @@
 .admin-broadcast-image-preview small{font-size:9px;color:#a7bac9}
 .admin-broadcast-image-preview button{justify-self:start;padding:7px 9px;border:1px solid #ffffff20;border-radius:7px;background:#302330;color:#ffb2a9;font-size:8px;font-weight:900}
 .admin-telegram-media-fields input[type=file]{display:block;width:100%;max-width:100%;padding:10px;border:1px dashed #27d7f255;border-radius:9px;background:#101c2b;color:#eaf4fb;font-size:11px}
+
+.admin-question-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0;padding:12px;border:1px solid #ffffff14;border-radius:11px;background:#211822}
+.admin-question-pagination button{padding:9px 12px;border:1px solid #ffffff20;border-radius:8px;background:#302330;color:#fff;font-size:9px;font-weight:900}
+.admin-question-pagination button:disabled{opacity:.35}
+.admin-question-pagination span{color:#bcaebb;font-size:9px;font-weight:800;text-align:center}
+@media(max-width:420px){.admin-question-pagination{flex-wrap:wrap}.admin-question-pagination button{flex:1}.admin-question-pagination span{width:100%;order:-1}}
