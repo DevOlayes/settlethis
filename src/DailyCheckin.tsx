@@ -83,6 +83,6 @@ export default function DailyCheckin() {
         {loading ? "LOADING…" : busy ? "CHECKING IN…" : state?.checked_in_today ? "CHECKED IN" : "DAILY CHECK-IN"}
       </button>
     </div>
-    {error && <p className="daily-checkin-error" role="status">{error}</p>}
+    {error && <div className="daily-checkin-error" role="status"><span>{error}</span><button type="button" onClick={()=>{setLoading(true);void load();}}>RETRY</button></div>}
   </section>;
 }
