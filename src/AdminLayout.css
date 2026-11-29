@@ -114,3 +114,45 @@
 .social-task-admin-card input:focus{border-color:#ff9677;box-shadow:0 0 0 3px rgba(255,150,119,.12)}
 .social-task-admin-note{display:block;margin-top:10px}
 @media(max-width:760px){.social-task-admin-grid{grid-template-columns:minmax(0,1fr);gap:11px}.social-task-admin-card{padding:14px}}
+
+
+/* Mobile admin: keep primary navigation visible as a compact, scrollable rail. */
+@media(max-width:760px){
+  .admin-menu-toggle{display:none!important}
+  .admin-workspace .admin-tabs{
+    order:1;position:relative;inset:auto;z-index:2;
+    display:flex;width:100%;height:auto;min-height:0;max-height:none;
+    transform:none;visibility:visible;pointer-events:auto;
+    overflow:visible;border:1px solid #ffffff18;border-radius:14px;
+    padding:9px;background:linear-gradient(135deg,#241a27,#1b141f);
+    box-shadow:0 8px 24px #08050d35;
+  }
+  .admin-workspace .admin-nav-scroll{
+    display:flex;flex-direction:row;align-items:center;gap:8px;
+    width:100%;overflow-x:auto;overflow-y:hidden;padding:0 0 3px;
+    scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;
+  }
+  .admin-workspace .admin-nav-group{
+    display:flex;flex:0 0 auto;flex-direction:row;align-items:center;
+    gap:5px;width:auto;max-width:none;
+  }
+  .admin-workspace .admin-nav-label{display:none!important}
+  .admin-workspace .admin-nav-group>button{
+    flex:0 0 auto;width:auto;min-height:38px;padding:8px 11px;
+    white-space:nowrap;overflow-wrap:normal;font-size:10px;
+    border:1px solid #ffffff12;background:#ffffff08;border-radius:9px;
+    scroll-snap-align:start;
+  }
+  .admin-workspace .admin-nav-group>button span{display:block;flex:0 0 auto;white-space:nowrap}
+  .admin-workspace .admin-nav-group>button i{width:auto;flex:0 0 auto}
+  .admin-workspace .admin-nav-group>button.active{background:linear-gradient(100deg,#482b34,#302330)}
+  .admin-mobile-backdrop{display:none!important}
+  .admin-sidebar-collapsed .admin-tabs{width:100%;padding:9px}
+  .admin-sidebar-collapsed .admin-nav-brand>div,
+  .admin-sidebar-collapsed .admin-nav-label,
+  .admin-sidebar-collapsed .admin-nav-group>button span,
+  .admin-sidebar-collapsed .admin-nav-group>button em,
+  .admin-sidebar-collapsed .admin-sidebar-footer>span:not(.admin-live-dot){display:initial}
+  .admin-sidebar-collapsed .admin-nav-group>button{justify-content:flex-start;padding:8px 11px;min-height:38px}
+  .admin-sidebar-collapsed .admin-nav-group>button i{width:auto;flex:0 0 auto;font-size:14px}
+}
