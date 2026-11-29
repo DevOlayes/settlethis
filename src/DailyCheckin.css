@@ -61,3 +61,14 @@
 .daily-checkin-action{min-height:40px;padding:0 12px;border-color:#f19b86;background:linear-gradient(105deg,#e98272,#f0a087);color:#211522;font-size:8px;box-shadow:0 5px 12px #0003,inset 0 1px #ffffff55}
 .daily-checkin-action:disabled{border-color:#e98272;background:linear-gradient(105deg,#e98272,#f0a087);color:#211522;opacity:.72}
 .daily-checkin-action:disabled b{border-color:#21152235}
+
+/* Stronger reward hierarchy: amounts and claim state must read at a glance. */
+.daily-checkin-date>small{font-size:9px!important;font-weight:1000!important;color:#ffb09b!important;line-height:1.05;letter-spacing:-.035em}
+.daily-checkin-date>em{font-size:5px!important;font-weight:950!important;color:#eee1ef!important;letter-spacing:.08em}
+.daily-checkin-streak-note b{font-size:10px!important;font-weight:1000!important;color:#fff!important;line-height:1.25}
+.daily-checkin-streak-note small{font-size:8px!important;font-weight:800!important;color:#f0e6f2!important;line-height:1.35}
+.daily-checkin-action{font-size:10px!important;font-weight:1000!important;letter-spacing:.025em}
+.daily-checkin-action span{font-size:10px;font-weight:1000;line-height:1.2;text-shadow:0 0 0 currentColor}
+.daily-checkin-action:disabled{background:linear-gradient(105deg,#ed907d,#f5ad91)!important;border-color:#ffc0aa!important;color:#20151f!important;opacity:1!important;box-shadow:0 5px 14px #0004,inset 0 1px #ffffff75!important}
+.daily-checkin-action:disabled span{color:#20151f!important;font-weight:1000!important}
+.daily-checkin-action:disabled b{border-color:#20151f66!important;color:#20151f!important}
