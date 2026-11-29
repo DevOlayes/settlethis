@@ -315,6 +315,19 @@ if(path==="/api/game-presence"&&request.method==="POST"){const user=await authen
  env.DB.prepare("SELECT COUNT(*) AS n FROM game_presence WHERE game_key='football_runner' AND last_seen_at>=datetime('now','-5 minutes')").first(),
  env.DB.prepare("SELECT r.id,r.user_id,u.username,u.first_name,r.status,r.distance,r.points,r.footballs,r.started_at,r.completed_at FROM runner_game_runs r JOIN telegram_users u ON u.telegram_user_id=r.user_id ORDER BY r.started_at DESC LIMIT 30").all()
 ]);return json({mystery:{...mysteryCounts,online_now:Number(mysteryPresence?.n)||0,questions:mysteryQuestions.results,recent:mysteryRecent.results},runner:{...runnerCounts,online_now:Number(runnerPresence?.n)||0,recent:runnerRecent.results}});}catch(error){console.error("Admin game activity failed",error);return json({error:"Game activity could not be loaded."},503);}}
+ if(path==="/api/admin/overview"&&request.method==="GET"&&url.searchParams.get("include_members")==="1"){
+  const admin=await editorialAdmin(request,env);if(!admin)return json({error:"A valid browser administrator session is required."},401);
+  try{
+   const rawQuery=textField(url.searchParams.get("q"),80),q=rawQuery.replace(/^@/,""),pattern="%"+q+"%",limit=Math.max(1,Math.min(100,Number(url.searchParams.get("limit"))||50)),offset=Math.max(0,Math.min(1000000,Number(url.searchParams.get("offset"))||0));
+   const where="(?='' OR u.telegram_user_id LIKE ? OR COALESCE(u.username,'') LIKE ? OR u.first_name LIKE ? OR COALESCE(u.last_name,'') LIKE ?)";
+   const [total,rows]=await Promise.all([
+    env.DB.prepare("SELECT COUNT(*) AS total FROM telegram_users u WHERE "+where).bind(q,pattern,pattern,pattern,pattern).first<{total:number}>(),
+    env.DB.prepare("SELECT u.telegram_user_id,u.username,u.first_name,u.last_name,u.country_code,u.created_at,u.last_seen_at,u.is_premium,COALESCE(w.ct_balance,0) AS ct_balance,COALESCE(w.sethis_balance,0) AS sethis_balance,(SELECT COUNT(*) FROM runner_game_runs rr WHERE rr.user_id=u.telegram_user_id)+(SELECT COUNT(*) FROM mystery_question_attempts ma WHERE ma.user_id=u.telegram_user_id) AS games_played,(SELECT COUNT(*) FROM referrals r WHERE r.inviter_user_id=u.telegram_user_id) AS referrals,COALESCE(ur.status,'active') AS member_status FROM telegram_users u LEFT JOIN wallets w ON w.user_id=u.telegram_user_id LEFT JOIN user_restrictions ur ON ur.user_id=u.telegram_user_id WHERE "+where+" ORDER BY games_played DESC,referrals DESC,u.created_at ASC,u.telegram_user_id ASC LIMIT ? OFFSET ?").bind(q,pattern,pattern,pattern,pattern,limit,offset).all<Record<string,unknown>>()
+   ]);
+   const members=Array.isArray(rows.results)?rows.results:[];
+   return json({members,total:Number(total?.total)||0,limit,offset,has_more:offset+members.length<(Number(total?.total)||0),source:"admin_overview_telegram_users"});
+  }catch(error){console.error("Admin overview member listing failed",error);return json({error:"The dashboard could not load its registered member list. Refresh and try again."},503);}
+ }
  if(path==="/api/admin/overview"&&request.method==="GET"){const admin=await editorialAdmin(request,env);if(!admin)return json({error:"A valid browser administrator session is required."},401);try{const [users,onlineNow,runner24,runner1,mystery24,mystery1,runnerOnline,mysteryOnline,ads,sethis,countries,referrers,supporters]=await Promise.all([
  env.DB.prepare("SELECT COUNT(*) AS total,SUM(CASE WHEN created_at>=datetime('now','-1 day') THEN 1 ELSE 0 END) AS joined_24h,SUM(CASE WHEN created_at>=datetime('now','-7 days') THEN 1 ELSE 0 END) AS joined_7d,SUM(CASE WHEN last_seen_at>=datetime('now','-1 day') THEN 1 ELSE 0 END) AS active_24h,SUM(CASE WHEN last_seen_at>=datetime('now','-7 days') THEN 1 ELSE 0 END) AS active_7d FROM telegram_users").first<Record<string,number>>(),
  env.DB.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM game_presence WHERE last_seen_at>=datetime('now','-5 minutes')").first<{n:number}>(),
