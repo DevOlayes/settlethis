@@ -219,6 +219,7 @@ export default function FootballRunner({ telegramUser, onBack, onReward, preview
             .then((data) => {
               completedRunIdRef.current = runId;
               activeRunIdRef.current = null;
+              window.dispatchEvent(new CustomEvent("sethis:game-activity-updated",{detail:{game:"football_runner"}}));
               if(runnerAdHandlerRef.current&&telegramUser){const bonusYmid="runner_run_"+runId+"_u"+telegramUser.id+"_"+Date.now()+"_"+crypto.randomUUID().replaceAll("-","");runnerAdYmidRef.current.runner_run_sethis=bonusYmid;void runnerAdHandlerRef.current({type:"preload",ymid:bonusYmid,requestVar:"runner_run_sethis",timeout:8}).catch(()=>{});}
               const saved = data.records as RunnerRecords;
               const next: RunnerRecords = {
