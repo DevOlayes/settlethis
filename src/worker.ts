@@ -645,8 +645,8 @@ if(path==="/api/admin/fixtures"&&request.method==="GET"){const admin=await edito
     if(!runnerMatch||zoneId!==(env.MONETAG_ZONE_ID||"")||eventType!=="valued")return json({accepted:false,reason:"Invalid completed-run bonus postback."});
     const encodedRunnerUser=rescueEventId.match(/^runner_run_[a-f0-9-]{36}_u([0-9]{5,24})_[A-Za-z0-9_-]{8,100}$/)?.[1]||"";
     const completed=await env.DB.prepare("SELECT user_id FROM runner_game_runs WHERE id=? AND status='completed'").bind(runnerMatch[1]).first<{user_id:string}>();
-    const expectedRunnerUser=encodedRunnerUser||String(completed?.user_id||"");
-    if(!completed||!expectedRunnerUser||! /^[0-9]{5,24}$/.test(expectedRunnerUser)||(telegramId&&telegramId!==expectedRunnerUser))return json({accepted:false,reason:"The completed run or its Telegram owner could not be verified."});
+    const expectedRunnerUser=String(completed?.user_id||"");
+    if(!completed||!expectedRunnerUser||! /^[0-9]{5,24}$/.test(expectedRunnerUser)||(encodedRunnerUser&&encodedRunnerUser!==expectedRunnerUser)||(telegramId&&telegramId!==expectedRunnerUser))return json({accepted:false,reason:"The completed run or its Telegram owner could not be verified."});
     if(!telegramId)body={...body,telegram_id:expectedRunnerUser};
    }
    const parsed=parseMonetagPostback(body,env.MONETAG_ZONE_ID||"");
