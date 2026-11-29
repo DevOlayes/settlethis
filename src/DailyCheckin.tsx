@@ -61,10 +61,10 @@ export default function DailyCheckin() {
 
   if (!window.Telegram?.WebApp?.initData) return null;
 
-  return <section className="daily-checkin" aria-label="Daily check-in">
+  return <section className="daily-checkin task-retention-card" aria-label="Daily check-in">
     <div className="daily-checkin-main">
       <div className="daily-checkin-copy">
-        <span className="daily-checkin-eyebrow">YOUR DAILY ROUTINE</span>
+        <span className="daily-checkin-eyebrow">DAILY CHECK-IN</span>
         <h2>{state?.checked_in_today ? "You're checked in." : "Keep your streak alive."}</h2>
         <p>{state?.checked_in_today ? "Nice work. Come back tomorrow to keep it going." : "A quick daily visit keeps your momentum going."}</p>
       </div>
@@ -74,7 +74,7 @@ export default function DailyCheckin() {
       </div>
     </div>
     <div className="daily-checkin-footer">
-      <div className="daily-checkin-days" aria-label="Last seven days">
+      <div className="daily-checkin-days" aria-label="Last seven days">{loading && Array.from({length:7},(_,index)=><div className="daily-checkin-day is-loading" key={index}><span>—</span><i>·</i></div>)}
         {(state?.days || []).map((day) => <div className={"daily-checkin-day" + (day.checked_in ? " is-done" : "") + (day.date === state?.today ? " is-today" : "")} key={day.date}>
           <span>{dayLabel(day.date)}</span><i>{day.checked_in ? "✓" : "·"}</i>
         </div>)}
