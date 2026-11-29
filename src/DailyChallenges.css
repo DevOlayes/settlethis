@@ -1,17 +1,28 @@
+.daily-challenges{position:relative;isolation:isolate;overflow:hidden;margin:0!important;padding:15px;border:1px solid #59466f;border-radius:14px;background:radial-gradient(ellipse at 95% 0%,#e9827212,transparent 43%),linear-gradient(145deg,#292039,#211a2c 72%,#1b1725);box-shadow:inset 0 1px #ffffff0d,0 9px 23px #0003;color:#faf8fc}
 .daily-challenges-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
-.daily-challenges-live{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid #27d7f233;border-radius:7px;background:#0b1522;color:#9bb7c4;font-size:7px;font-weight:900;letter-spacing:.07em;white-space:nowrap}
-.daily-challenges-live i{width:5px;height:5px;border-radius:50%;background:#27d7f2;box-shadow:0 0 8px #27d7f2}
+.daily-challenges-heading>div:first-child>span{display:block;margin-bottom:5px;color:#f0a18c;font-size:7px;font-weight:950;letter-spacing:.13em}
+.daily-challenges-heading h2{margin:0;color:#fff;font:850 17px/1.15 Manrope,sans-serif;letter-spacing:-.03em}
+.daily-challenges-heading p{margin:5px 0 0;color:#bdb3c6;font-size:9px;line-height:1.45}
+.daily-challenges-live{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid #e9827238;border-radius:7px;background:#211a29;color:#d8c5cf;font-size:6px;font-weight:950;letter-spacing:.07em;white-space:nowrap}
+.daily-challenges-live i{width:5px;height:5px;border-radius:50%;background:#e98272;box-shadow:0 0 8px #e98272}
 .daily-challenges-list{display:grid;gap:8px}
-.daily-challenge-item{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px;border:1px solid #ffffff12;border-radius:10px;background:#1a2940}
-.daily-challenge-item.is-complete{border-color:#27d7f255;background:#123246}
-.daily-challenge-icon{width:33px;height:33px;display:grid;place-items:center;border:1px solid #31516b;border-radius:9px;background:#0b1522;font-size:15px}
-.daily-challenge-copy{min-width:0}.daily-challenge-meta{display:flex;align-items:center;gap:8px;margin-bottom:3px}
-.daily-challenge-meta span{font-size:7px;font-weight:900;letter-spacing:.09em;color:#75e5f4}.daily-challenge-meta b{font-size:7px;color:#27d7f2;letter-spacing:.05em}
-.daily-challenge-copy h3{margin:0;color:#fff;font-size:11px;font-weight:850}.daily-challenge-copy p{margin:3px 0 7px;color:#b9c9d9;font-size:9px;line-height:1.4}
-.daily-challenge-progress{height:4px;overflow:hidden;border-radius:6px;background:#0b1220}.daily-challenge-progress i{display:block;height:100%;border-radius:6px;background:#27d7f2;transition:width .35s ease}
-.daily-challenge-copy>small{display:block;margin-top:4px;color:#91a6b9;font-size:7px;font-weight:700}.daily-challenge-percent{align-self:center;color:#d9f7ff;font-size:10px;font-weight:900;font-variant-numeric:tabular-nums}
-.daily-challenges-loading{display:grid;gap:8px}.daily-challenges-loading span{height:58px;border:1px solid #ffffff0c;border-radius:10px;background:linear-gradient(90deg,#1a2940,#243b54,#1a2940);background-size:200% 100%;animation:challenge-shimmer 1.4s linear infinite}
+.daily-challenge-item{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px;border:1px solid #ffffff14;border-radius:10px;background:#1a1724}
+.daily-challenge-item.is-complete{border-color:#648a7555;background:#202d2a}
+.daily-challenge-icon{width:33px;height:33px;display:grid;place-items:center;border:1px solid #e9827238;border-radius:9px;background:#33253b;font-size:15px}
+.daily-challenge-copy{min-width:0}
+.daily-challenge-meta{display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.daily-challenge-meta span{font-size:6px;font-weight:950;letter-spacing:.09em;color:#f0a18c}
+.daily-challenge-meta b{font-size:6px;color:#8fd0a6;letter-spacing:.05em}
+.daily-challenge-copy h3{margin:0;color:#fff;font-size:10px;font-weight:850}
+.daily-challenge-copy p{margin:3px 0 7px;color:#bdb3c6;font-size:8px;line-height:1.4}
+.daily-challenge-progress{height:4px;overflow:hidden;border-radius:6px;background:#100d18}
+.daily-challenge-progress i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#e98272,#f2aa91);transition:width .35s ease}
+.daily-challenge-copy>small{display:block;margin-top:4px;color:#a99eb3;font-size:7px;font-weight:700}
+.daily-challenge-percent{align-self:center;color:#f0a18c;font-size:9px;font-weight:950;font-variant-numeric:tabular-nums}
+.daily-challenges-loading{display:grid;gap:8px}
+.daily-challenges-loading span{height:58px;border:1px solid #ffffff0c;border-radius:10px;background:linear-gradient(90deg,#211a2c,#33263d,#211a2c);background-size:200% 100%;animation:challenge-shimmer 1.4s linear infinite}
 @keyframes challenge-shimmer{to{background-position:-200% 0}}
-.daily-challenges-error{margin:0;color:#c5d0dc;font-size:10px;line-height:1.5}.daily-challenges-error p{margin:0 0 8px}
-.daily-challenges-error button{min-height:32px;padding:0 11px;border:1px solid #27d7f255;border-radius:7px;background:#1a2940;color:#27d7f2;font-size:8px;font-weight:900}
-@media(max-width:420px){.daily-challenges-heading h2{font-size:16px}.daily-challenge-item{grid-template-columns:30px minmax(0,1fr) auto;gap:8px;padding:9px}.daily-challenge-icon{width:30px;height:30px}}
+.daily-challenges-error{margin:0;color:#c8c0d0;font-size:9px;line-height:1.5}
+.daily-challenges-error p{margin:0 0 8px}
+.daily-challenges-error button{min-height:32px;padding:0 11px;border:1px solid #e9827266;border-radius:7px;background:#30223a;color:#f0a18c;font-size:7px;font-weight:950}
+@media(max-width:420px){.daily-challenges{padding:13px}.daily-challenges-heading h2{font-size:16px}.daily-challenge-item{grid-template-columns:30px minmax(0,1fr) auto;gap:8px;padding:9px}.daily-challenge-icon{width:30px;height:30px}}
