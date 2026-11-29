@@ -642,20 +642,21 @@ if(path==="/api/admin/fixtures"&&request.method==="GET"){const admin=await edito
    if(requestVar==="runner_rescue")return json({accepted:false,reason:"Runner rescue ads have been retired."},410);
    const runnerMatch=requestVar==="runner_run_sethis"?rescueEventId.match(/^runner_run_([a-f0-9-]{36})_/):null;
    if(requestVar==="runner_run_sethis"){
-    if(!runnerMatch||zoneId!==(env.MONETAG_ZONE_ID||"")||eventType!=="valued")return json({accepted:false,reason:"Invalid completed-run bonus postback."});
+    if(!runnerMatch||zoneId!==(env.MONETAG_ZONE_ID||""))return json({accepted:false,reason:"Invalid completed-run bonus postback."},422);
     const encodedRunnerUser=rescueEventId.match(/^runner_run_[a-f0-9-]{36}_u([0-9]{5,24})_[A-Za-z0-9_-]{8,100}$/)?.[1]||"";
     const completed=await env.DB.prepare("SELECT user_id FROM runner_game_runs WHERE id=? AND status='completed'").bind(runnerMatch[1]).first<{user_id:string}>();
     const expectedRunnerUser=String(completed?.user_id||"");
-    if(!completed||!expectedRunnerUser||! /^[0-9]{5,24}$/.test(expectedRunnerUser)||(encodedRunnerUser&&encodedRunnerUser!==expectedRunnerUser)||(telegramId&&telegramId!==expectedRunnerUser))return json({accepted:false,reason:"The completed run or its Telegram owner could not be verified."});
+    if(!completed)return json({accepted:false,reason:"The completed run could not yet be verified; Monetag should retry."},409);
+    if(!expectedRunnerUser||! /^[0-9]{5,24}$/.test(expectedRunnerUser)||(encodedRunnerUser&&encodedRunnerUser!==expectedRunnerUser)||(telegramId&&telegramId!==expectedRunnerUser))return json({accepted:false,reason:"The completed run Telegram owner does not match."},422);
     if(!telegramId)body={...body,telegram_id:expectedRunnerUser};
    }
    const parsed=parseMonetagPostback(body,env.MONETAG_ZONE_ID||"");
-   if(!parsed.ok)return json({accepted:false,reason:parsed.reason});
+   if(!parsed.ok)return json({accepted:false,reason:parsed.reason},422);
    const {eventId,userId,zoneId:zone,placement,token,amount,idempotencyKey:key,balanceField:field}=parsed.value;
    const prior=await env.DB.prepare("SELECT id,claim_status FROM ad_reward_events WHERE provider_event_id=?").bind(eventId).first<{id:string;claim_status:string}>();
    if(prior?.claim_status==="claimed")return json({accepted:true,duplicate:true,credited:true});
    const user=await env.DB.prepare("SELECT telegram_user_id FROM telegram_users WHERE telegram_user_id=?").bind(userId).first();
-   if(!user)return json({accepted:false,reason:"Telegram user not found."});
+   if(!user)return json({accepted:false,reason:"Telegram user not found yet; Monetag should retry."},503);
    await env.DB.batch([
      env.DB.prepare("INSERT OR IGNORE INTO ad_reward_events(id,provider,provider_event_id,telegram_user_id,placement,reward_token,reward_amount,event_type,zone_id,estimated_price,claim_status) SELECT ?,'monetag',?,?,?,?,?,'valued',?,?,'pending' WHERE EXISTS(SELECT 1 FROM telegram_users WHERE telegram_user_id=?) AND NOT EXISTS(SELECT 1 FROM ad_reward_events WHERE telegram_user_id=? AND created_at>=datetime('now','-20 minutes')) AND (SELECT COUNT(*) FROM ad_reward_events WHERE telegram_user_id=? AND date(datetime(created_at,'+1 hour'))=date('now','+1 hour'))<30 AND ((?='runner_lobby_gt' AND (SELECT COUNT(*) FROM ad_reward_events WHERE telegram_user_id=? AND placement='runner_lobby_gt' AND date(datetime(created_at,'+1 hour'))=date('now','+1 hour'))<1) OR (?='runner_run_sethis' AND (SELECT COUNT(*) FROM ad_reward_events WHERE telegram_user_id=? AND placement='runner_run_sethis' AND date(datetime(created_at,'+1 hour'))=date('now','+1 hour'))<3 AND NOT EXISTS(SELECT 1 FROM ad_reward_events WHERE telegram_user_id=? AND placement='runner_run_sethis' AND substr(provider_event_id,12,36)=?)) OR (? NOT IN ('runner_lobby_gt','runner_run_sethis')))").bind(id(),eventId,userId,placement,token,amount,zone,textField(body.estimated_price,40),userId,userId,userId,requestVar,userId,requestVar,userId,userId,runnerMatch?.[1]||"",requestVar),
      env.DB.prepare("INSERT OR IGNORE INTO wallets(user_id,ct_balance,sethis_balance) VALUES(?,0,0)").bind(userId),
