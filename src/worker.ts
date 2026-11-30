@@ -750,21 +750,21 @@ if(path==="/api/admin/fixtures"&&request.method==="GET"){const admin=await edito
    const mark=async(status:"credited"|"duplicate"|"non_valued"|"ignored"|"rejected"|"error",reason?:string)=>{
     await env.DB.prepare("UPDATE monetag_postback_events SET processing_status=?,rejection_reason=? WHERE id=?").bind(status,reason||null,logId).run();
    };
-   if(requestVar==="runner_rescue"){await mark("ignored","Retired Runner rescue placement.");return json({accepted:true,ignored:true});}
-   if(callbackType!=="impression"&&callbackType!=="click"){await mark("rejected","Missing or unrecognised Monetag event_type.");return json({accepted:false,logged:true,reason:"Unrecognised event type."});}
-   if(rewardEventType!=="valued"){await mark("non_valued","Monetag classified this callback as non-valued.");return json({accepted:true,valued:false,logged:true});}
+   if(requestVar==="runner_rescue"){await mark("ignored","Retired Runner rescue placement.");return json({accepted:false,reason:"Runner rescue ads have been retired."},410);}
+   if(callbackType!=="impression"&&callbackType!=="click"){await mark("rejected","Missing or unrecognised Monetag event_type.");return json({accepted:false,logged:true,reason:"Unrecognised event type."},422);}
+   if(rewardEventType!=="valued"){await mark("non_valued","Monetag classified this callback as non-valued.");return json({accepted:false,valued:false,logged:true,reason:"Monetag did not confirm a payable event."});}
    const runnerMatch=requestVar==="runner_run_sethis"?ymid.match(/^runner_run_([a-f0-9-]{36})_/):null;
    if(requestVar==="runner_run_sethis"){
-    if(!runnerMatch||zoneId!==(env.MONETAG_ZONE_ID||"")){await mark("rejected","Invalid completed-run event ID or main zone.");return json({accepted:false,logged:true,reason:"Invalid completed-run bonus postback."});}
+    if(!runnerMatch||zoneId!==(env.MONETAG_ZONE_ID||"")){await mark("rejected","Invalid completed-run event ID or main zone.");return json({accepted:false,logged:true,reason:"Invalid completed-run bonus postback."},422);}
     const encodedRunnerUser=ymid.match(/^runner_run_[a-f0-9-]{36}_u([0-9]{5,24})_[A-Za-z0-9_-]{8,100}$/)?.[1]||"";
     const completed=await env.DB.prepare("SELECT user_id FROM runner_game_runs WHERE id=? AND status='completed'").bind(runnerMatch[1]).first<{user_id:string}>();
     const expectedRunnerUser=String(completed?.user_id||"");
     if(!completed)return json({accepted:false,reason:"The completed run could not yet be verified; Monetag should retry."},409);
-    if(!expectedRunnerUser||! /^[0-9]{5,24}$/.test(expectedRunnerUser)||(encodedRunnerUser&&encodedRunnerUser!==expectedRunnerUser)||(telegramId&&telegramId!==expectedRunnerUser)){await mark("rejected","Completed-run owner did not match Telegram identity.");return json({accepted:false,logged:true,reason:"The completed run Telegram owner does not match."});}
+    if(!expectedRunnerUser||! /^[0-9]{5,24}$/.test(expectedRunnerUser)||(encodedRunnerUser&&encodedRunnerUser!==expectedRunnerUser)||(telegramId&&telegramId!==expectedRunnerUser)){await mark("rejected","Completed-run owner did not match Telegram identity.");return json({accepted:false,logged:true,reason:"The completed run Telegram owner does not match."},422);}
     if(!telegramId)body={...body,telegram_id:expectedRunnerUser};
    }
    const parsed=parseMonetagPostback(body,env.MONETAG_ZONE_ID||"");
-   if(!parsed.ok){await mark("rejected",parsed.reason);return json({accepted:false,logged:true,reason:parsed.reason});}
+   if(!parsed.ok){await mark("rejected",parsed.reason);return json({accepted:false,logged:true,reason:parsed.reason},422);}
    const {eventId,userId,zoneId:zone,placement,token,amount,idempotencyKey:key,balanceField:field}=parsed.value;
    const prior=await env.DB.prepare("SELECT id,claim_status FROM ad_reward_events WHERE provider_event_id=?").bind(eventId).first<{id:string;claim_status:string}>();
    if(prior?.claim_status==="claimed"){await mark("duplicate","Reward already credited for this ymid.");return json({accepted:true,duplicate:true,credited:true});}
@@ -779,7 +779,7 @@ if(path==="/api/admin/fixtures"&&request.method==="GET"){const admin=await edito
      env.DB.prepare("INSERT OR IGNORE INTO notifications(id,user_id,type,title,body,reference_id,event_key) SELECT ?,?,'ad_reward_credited','Ad reward credited',?,?,? WHERE EXISTS(SELECT 1 FROM ad_reward_events WHERE provider_event_id=? AND telegram_user_id=? AND claim_status='claimed')").bind(id(),userId,"You earned "+amount+" "+(token==="CT"?"GT":token)+".",eventId,"monetag:"+eventId,eventId,userId)
    ]);
    const accepted=await env.DB.prepare("SELECT id,claim_status FROM ad_reward_events WHERE provider_event_id=? AND telegram_user_id=?").bind(eventId,userId).first<{id:string;claim_status:string}>();
-   if(!accepted||accepted.claim_status!=="claimed"){await mark("ignored","Event was not credited because placement cooldown or daily limit prevented a reward.");return json({accepted:true,credited:false,logged:true,reason:"Placement reward limit or cooldown prevented a wallet reward."});}
+   if(!accepted||accepted.claim_status!=="claimed"){await mark("ignored","Event was not credited because placement cooldown or daily limit prevented a reward.");return json({accepted:false,credited:false,logged:true,reason:"Placement reward limit or cooldown prevented a wallet reward."},429);}
    await mark("credited");
    return json({accepted:true,credited:true,placement,reward:{token:token==="CT"?"GT":token,amount},claim_required:false});
   }catch(error){
