@@ -330,6 +330,7 @@ test("Monetag postbacks credit verified rewards automatically and exactly once",
 
   const payload = {
     ymid: "integration-home-event-1",
+    event_type: "impression",
     reward_event_type: "valued",
     telegram_id: String(user.id),
     zone_id: "12269852",
