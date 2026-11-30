@@ -737,40 +737,68 @@ if(path==="/api/admin/fixtures"&&request.method==="GET"){const admin=await edito
   if(!env.MONETAG_POSTBACK_SECRET)return json({error:"Ad rewards are not configured."},503);
   const supplied=url.searchParams.get("secret")||request.headers.get("x-monetag-secret")||"";
   if(!safeEqual(supplied,env.MONETAG_POSTBACK_SECRET))return json({error:"Unauthorized postback."},401);
+  let logId="";
   try{
    let body=request.method==="POST"?await request.json() as Record<string,unknown>:Object.fromEntries(url.searchParams.entries());
-   const requestVar=textField(body.request_var,40),rescueEventId=textField(body.ymid,180),eventType=textField(body.reward_event_type,40),telegramId=textField(body.telegram_id,32),zoneId=textField(body.zone_id,80);
-   if(requestVar==="runner_rescue")return json({accepted:false,reason:"Runner rescue ads have been retired."},410);
-   if(eventType!=="valued")return json({accepted:false,reason:"Monetag did not confirm a payable event."});
-    const runnerMatch=requestVar==="runner_run_sethis"?rescueEventId.match(/^runner_run_([a-f0-9-]{36})_/):null;
+   const requestVar=textField(body.request_var,40),ymid=textField(body.ymid,180);
+   const callbackType=textField(body.event_type,30),rewardEventType=textField(body.reward_event_type,40);
+   const telegramId=textField(body.telegram_id,32),zoneId=textField(body.zone_id,80);
+   const subZoneId=textField(body.sub_zone_id,80),estimatedPrice=textField(body.estimated_price,40);
+   logId=id();
+   await env.DB.prepare("INSERT INTO monetag_postback_events(id,provider_event_id,event_type,reward_event_type,ymid,zone_id,sub_zone_id,request_var,telegram_user_id,estimated_price,processing_status) VALUES(?,?,?,?,?,?,?,?,?,?, 'received')")
+    .bind(logId,ymid||"missing-ymid",callbackType||"unknown",rewardEventType||"unknown",ymid||"missing-ymid",zoneId,subZoneId,requestVar,telegramId,estimatedPrice).run();
+   const mark=async(status:"credited"|"duplicate"|"non_valued"|"ignored"|"rejected"|"error",reason?:string)=>{
+    await env.DB.prepare("UPDATE monetag_postback_events SET processing_status=?,rejection_reason=? WHERE id=?").bind(status,reason||null,logId).run();
+   };
+   if(requestVar==="runner_rescue"){await mark("ignored","Retired Runner rescue placement.");return json({accepted:true,ignored:true});}
+   if(callbackType!=="impression"&&callbackType!=="click"){await mark("rejected","Missing or unrecognised Monetag event_type.");return json({accepted:false,logged:true,reason:"Unrecognised event type."});}
+   if(rewardEventType!=="valued"){await mark("non_valued","Monetag classified this callback as non-valued.");return json({accepted:true,valued:false,logged:true});}
+   const runnerMatch=requestVar==="runner_run_sethis"?ymid.match(/^runner_run_([a-f0-9-]{36})_/):null;
    if(requestVar==="runner_run_sethis"){
-    if(!runnerMatch||zoneId!==(env.MONETAG_ZONE_ID||""))return json({accepted:false,reason:"Invalid completed-run bonus postback."},422);
-    const encodedRunnerUser=rescueEventId.match(/^runner_run_[a-f0-9-]{36}_u([0-9]{5,24})_[A-Za-z0-9_-]{8,100}$/)?.[1]||"";
+    if(!runnerMatch||zoneId!==(env.MONETAG_ZONE_ID||"")){await mark("rejected","Invalid completed-run event ID or main zone.");return json({accepted:false,logged:true,reason:"Invalid completed-run bonus postback."});}
+    const encodedRunnerUser=ymid.match(/^runner_run_[a-f0-9-]{36}_u([0-9]{5,24})_[A-Za-z0-9_-]{8,100}$/)?.[1]||"";
     const completed=await env.DB.prepare("SELECT user_id FROM runner_game_runs WHERE id=? AND status='completed'").bind(runnerMatch[1]).first<{user_id:string}>();
     const expectedRunnerUser=String(completed?.user_id||"");
     if(!completed)return json({accepted:false,reason:"The completed run could not yet be verified; Monetag should retry."},409);
-    if(!expectedRunnerUser||! /^[0-9]{5,24}$/.test(expectedRunnerUser)||(encodedRunnerUser&&encodedRunnerUser!==expectedRunnerUser)||(telegramId&&telegramId!==expectedRunnerUser))return json({accepted:false,reason:"The completed run Telegram owner does not match."},422);
+    if(!expectedRunnerUser||! /^[0-9]{5,24}$/.test(expectedRunnerUser)||(encodedRunnerUser&&encodedRunnerUser!==expectedRunnerUser)||(telegramId&&telegramId!==expectedRunnerUser)){await mark("rejected","Completed-run owner did not match Telegram identity.");return json({accepted:false,logged:true,reason:"The completed run Telegram owner does not match."});}
     if(!telegramId)body={...body,telegram_id:expectedRunnerUser};
    }
    const parsed=parseMonetagPostback(body,env.MONETAG_ZONE_ID||"");
-   if(!parsed.ok)return json({accepted:false,reason:parsed.reason},422);
+   if(!parsed.ok){await mark("rejected",parsed.reason);return json({accepted:false,logged:true,reason:parsed.reason});}
    const {eventId,userId,zoneId:zone,placement,token,amount,idempotencyKey:key,balanceField:field}=parsed.value;
    const prior=await env.DB.prepare("SELECT id,claim_status FROM ad_reward_events WHERE provider_event_id=?").bind(eventId).first<{id:string;claim_status:string}>();
-   if(prior?.claim_status==="claimed")return json({accepted:true,duplicate:true,credited:true});
+   if(prior?.claim_status==="claimed"){await mark("duplicate","Reward already credited for this ymid.");return json({accepted:true,duplicate:true,credited:true});}
    const user=await env.DB.prepare("SELECT telegram_user_id FROM telegram_users WHERE telegram_user_id=?").bind(userId).first();
-   if(!user)return json({accepted:false,reason:"Telegram user not found yet; Monetag should retry."},503);
+   if(!user){await mark("error","Telegram user not found yet; retry is appropriate.");return json({accepted:false,reason:"Telegram user not found yet; Monetag should retry."},503);}
    await env.DB.batch([
-     env.DB.prepare("INSERT OR IGNORE INTO ad_reward_events(id,provider,provider_event_id,telegram_user_id,placement,reward_token,reward_amount,event_type,zone_id,estimated_price,claim_status) SELECT ?,'monetag',?,?,?,?,?,'valued',?,?,'pending' WHERE EXISTS(SELECT 1 FROM telegram_users WHERE telegram_user_id=?) AND NOT EXISTS(SELECT 1 FROM ad_reward_events WHERE telegram_user_id=? AND placement=? AND created_at>=datetime('now','-20 minutes')) AND (SELECT COUNT(*) FROM ad_reward_events WHERE telegram_user_id=? AND placement=? AND date(datetime(created_at,'+1 hour'))=date('now','+1 hour'))<CASE WHEN ?='runner_lobby_gt' THEN 1 WHEN ?='runner_run_sethis' THEN 3 ELSE 30 END AND (?<>'runner_run_sethis' OR NOT EXISTS(SELECT 1 FROM ad_reward_events WHERE telegram_user_id=? AND placement='runner_run_sethis' AND substr(provider_event_id,12,36)=?))").bind(id(),eventId,userId,placement,token,amount,zone,textField(body.estimated_price,40),userId,userId,placement,userId,placement,placement,placement,placement,userId,runnerMatch?.[1]||""),
+     env.DB.prepare("INSERT OR IGNORE INTO ad_reward_events(id,provider,provider_event_id,telegram_user_id,placement,reward_token,reward_amount,event_type,zone_id,estimated_price,claim_status) SELECT ?,'monetag',?,?,?,?,?,'valued',?,?,'pending' WHERE EXISTS(SELECT 1 FROM telegram_users WHERE telegram_user_id=?) AND NOT EXISTS(SELECT 1 FROM ad_reward_events WHERE telegram_user_id=? AND placement=? AND created_at>=datetime('now','-20 minutes')) AND (SELECT COUNT(*) FROM ad_reward_events WHERE telegram_user_id=? AND placement=? AND date(datetime(created_at,'+1 hour'))=date('now','+1 hour'))<CASE WHEN ?='runner_lobby_gt' THEN 1 WHEN ?='runner_run_sethis' THEN 3 ELSE 30 END AND (?<>'runner_run_sethis' OR NOT EXISTS(SELECT 1 FROM ad_reward_events WHERE telegram_user_id=? AND placement='runner_run_sethis' AND substr(provider_event_id,12,36)=?))").bind(id(),eventId,userId,placement,token,amount,zone,estimatedPrice,userId,userId,placement,userId,placement,placement,placement,placement,userId,runnerMatch?.[1]||""),
      env.DB.prepare("INSERT OR IGNORE INTO wallets(user_id,ct_balance,sethis_balance) VALUES(?,0,0)").bind(userId),
      env.DB.prepare("INSERT OR IGNORE INTO wallet_ledger(id,user_id,token,amount,transaction_type,reference_id,idempotency_key) SELECT ?,telegram_user_id,reward_token,reward_amount,'ad_reward',provider_event_id,'monetag:'||provider_event_id FROM ad_reward_events WHERE provider_event_id=? AND telegram_user_id=? AND claim_status='pending' AND NOT EXISTS(SELECT 1 FROM wallet_ledger WHERE idempotency_key='monetag:'||?)").bind(id(),eventId,userId,eventId),
      env.DB.prepare("UPDATE wallets SET "+field+"="+field+"+?,updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND EXISTS(SELECT 1 FROM wallet_ledger WHERE idempotency_key=? AND user_id=? AND token=? AND amount=?) AND EXISTS(SELECT 1 FROM ad_reward_events WHERE provider_event_id=? AND telegram_user_id=? AND claim_status='pending')").bind(amount,userId,key,userId,token,amount,eventId,userId),
      env.DB.prepare("UPDATE ad_reward_events SET claim_status='claimed',claimed_at=CURRENT_TIMESTAMP WHERE provider_event_id=? AND telegram_user_id=? AND claim_status='pending' AND EXISTS(SELECT 1 FROM wallet_ledger WHERE idempotency_key=? AND user_id=?)").bind(eventId,userId,key,userId),
      env.DB.prepare("INSERT OR IGNORE INTO notifications(id,user_id,type,title,body,reference_id,event_key) SELECT ?,?,'ad_reward_credited','Ad reward credited',?,?,? WHERE EXISTS(SELECT 1 FROM ad_reward_events WHERE provider_event_id=? AND telegram_user_id=? AND claim_status='claimed')").bind(id(),userId,"You earned "+amount+" "+(token==="CT"?"GT":token)+".",eventId,"monetag:"+eventId,eventId,userId)
-    ]);
-    const accepted=await env.DB.prepare("SELECT id,claim_status FROM ad_reward_events WHERE provider_event_id=? AND telegram_user_id=?").bind(eventId,userId).first<{id:string;claim_status:string}>();
-    if(!accepted||accepted.claim_status!=="claimed")return json({accepted:false,reason:"Cooldown or daily ad limit has not cleared. Monetag should retry this postback."},429);
-    return json({accepted:true,credited:true,placement,reward:{token:token==="CT"?"GT":token,amount},claim_required:false});}catch(error){console.error("Monetag postback failed",error);return json({error:"Postback could not be processed."},503);}
+   ]);
+   const accepted=await env.DB.prepare("SELECT id,claim_status FROM ad_reward_events WHERE provider_event_id=? AND telegram_user_id=?").bind(eventId,userId).first<{id:string;claim_status:string}>();
+   if(!accepted||accepted.claim_status!=="claimed"){await mark("ignored","Event was not credited because placement cooldown or daily limit prevented a reward.");return json({accepted:true,credited:false,logged:true,reason:"Placement reward limit or cooldown prevented a wallet reward."});}
+   await mark("credited");
+   return json({accepted:true,credited:true,placement,reward:{token:token==="CT"?"GT":token,amount},claim_required:false});
+  }catch(error){
+   if(logId){try{await env.DB.prepare("UPDATE monetag_postback_events SET processing_status='error',rejection_reason='Postback processing failed; Monetag retry requested.' WHERE id=?").bind(logId).run();}catch{}}
+   console.error("Monetag postback failed",error);return json({error:"Postback could not be processed."},503);
+  }
  }
+ if(path==="/api/admin/monetag/diagnostics"&&request.method==="GET"){
+  const admin=await editorialAdmin(request,env);if(!admin)return json({error:"A valid browser administrator session is required."},401);
+  try{
+   const [summary,byPlacement,recent]=await Promise.all([
+    env.DB.prepare("SELECT COUNT(*) AS callbacks,COUNT(DISTINCT ymid) AS ad_shows,SUM(CASE WHEN event_type='impression' THEN 1 ELSE 0 END) AS impressions,SUM(CASE WHEN event_type='click' THEN 1 ELSE 0 END) AS creative_clicks,SUM(CASE WHEN reward_event_type='valued' THEN 1 ELSE 0 END) AS valued_callbacks,SUM(CASE WHEN reward_event_type='non_valued' THEN 1 ELSE 0 END) AS non_valued_callbacks,ROUND(COALESCE(SUM(CAST(estimated_price AS REAL)),0),7) AS estimated_revenue_usd FROM monetag_postback_events WHERE received_at>=datetime('now','-48 hours')").first<Record<string,number>>(),
+    env.DB.prepare("SELECT COALESCE(request_var,'unknown') AS placement,event_type,reward_event_type,processing_status,COUNT(*) AS callbacks,ROUND(COALESCE(SUM(CAST(estimated_price AS REAL)),0),7) AS estimated_revenue_usd FROM monetag_postback_events WHERE received_at>=datetime('now','-48 hours') GROUP BY request_var,event_type,reward_event_type,processing_status ORDER BY placement,event_type,reward_event_type,processing_status").all(),
+    env.DB.prepare("SELECT event_type,reward_event_type,ymid,zone_id,sub_zone_id,request_var,telegram_user_id,estimated_price,processing_status,rejection_reason,received_at FROM monetag_postback_events ORDER BY received_at DESC LIMIT 50").all()
+   ]);
+   return json({window_hours:48,summary,by_placement:byPlacement.results,recent:recent.results});
+  }catch(error){console.error("Monetag diagnostics failed",error);return json({error:"Monetag diagnostics are unavailable. Confirm migration 0074 is applied."},503);}
+ }
+
 
  // Customer Care: member-owned tickets and administrator-managed replies.
  const memberTicketMatch=path.match(/^\/api\/support\/tickets\/([A-Za-z0-9-]+)$/);
