@@ -566,7 +566,7 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
   try{
    const body=await request.json() as {name?:unknown;subject?:unknown;html?:unknown;recipients?:unknown};
    const nameValue=textField(body.name,120),subject=typeof body.subject==="string"?body.subject.trim().slice(0,180):"",html=typeof body.html==="string"?body.html:"";
-   const recipients=Array.isArray(body.recipients)?Array.from(new Set(body.recipients.filter((x):x is string=>typeof x==="string").map(x=>x.trim().toLowerCase()).filter(x=>/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(x)))):[];
+   const recipients=Array.isArray(body.recipients)?Array.from(new Set(body.recipients.filter((x):x is string=>typeof x==="string").map(x=>x.trim().toLowerCase()).filter(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))):[];
    if(nameValue.length<3||subject.length<3||html.length<200||html.length>180000||!recipients.length||recipients.length>30000)return json({error:"Enter a campaign name, subject, valid HTML template and between 1 and 30,000 recipient addresses."},400);
    const suppressionRows=await env.DB.prepare("SELECT email FROM email_suppressions").all<{email:string}>();
    const suppressed=new Set(suppressionRows.results.map(x=>x.email.toLowerCase()));
