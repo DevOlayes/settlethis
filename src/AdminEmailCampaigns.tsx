@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useState} from "react";
+import "./AdminEmailCampaigns.css";
 
 type Campaign={id:string;name:string;subject:string;status:string;recipient_count:number;accepted_count:number;failed_count:number;opens:number;clicks:number;telegram_starts:number;created_at:string;sent_at?:string|null};
 type Contact={email:string;first_name?:string|null;last_name?:string|null;unsubscribed?:boolean};
