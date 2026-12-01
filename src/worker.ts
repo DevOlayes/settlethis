@@ -524,7 +524,7 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
    const emails=Array.isArray(body.emails)?Array.from(new Set(body.emails.filter((x):x is string=>typeof x==="string").map(x=>x.trim().toLowerCase()).filter(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))):[];
    if(!emails.length||emails.length>100)return json({error:"Import between 1 and 100 valid email addresses at a time."},400);
    let imported=0;
-   for(const email of emails){const result=await env.DB.prepare("INSERT INTO email_campaign_contacts(email,source) VALUES(?,'admin_import') ON CONFLICT(email) DO UPDATE SET updated_at=CURRENT_TIMESTAMP WHERE email_campaign_contacts.unsubscribed=0").bind(email).run();imported+=1;}
+   for(const email of emails){await env.DB.prepare("INSERT INTO email_campaign_contacts(email,source) VALUES(?,'admin_import') ON CONFLICT(email) DO UPDATE SET updated_at=CURRENT_TIMESTAMP WHERE email_campaign_contacts.unsubscribed=0").bind(email).run();imported+=1;}
    return json({ok:true,processed:imported});
   }catch(error){console.error("email_contact_import_failed",error instanceof Error?error.message:String(error));return json({error:"The email contacts could not be imported."},503);}
  }
@@ -536,7 +536,7 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
    const body=await request.json() as {name?:unknown;subject?:unknown;html?:unknown;recipients?:unknown};
    const nameValue=textField(body.name,120),subject=typeof body.subject==="string"?body.subject.trim().slice(0,180):"",html=typeof body.html==="string"?body.html:"";
    const recipients=Array.isArray(body.recipients)?Array.from(new Set(body.recipients.filter((x):x is string=>typeof x==="string").map(x=>x.trim().toLowerCase()).filter(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))):[];
-   if(nameValue.length<3||subject.length<3||html.length<200||html.length>180000||!recipients.length||recipients.length>40)return json({error:"Enter a campaign name, subject, valid HTML template and between 1 and 40 valid recipient addresses per campaign."},400);
+   if(nameValue.length<3||subject.length<3||html.length<200||html.length>180000||!recipients.length||recipients.length>20)return json({error:"Enter a campaign name, subject, valid HTML template and between 1 and 20 valid recipient addresses per campaign."},400);
    const suppressionRows=await env.DB.prepare("SELECT email FROM email_suppressions").all<{email:string}>();
    const suppressed=new Set(suppressionRows.results.map(x=>x.email.toLowerCase()));
    const contactRows=await env.DB.prepare("SELECT email FROM email_campaign_contacts WHERE unsubscribed=0").all<{email:string}>();
