@@ -294,13 +294,12 @@ async function runRetentionNudges(env:Env){
 }
 async function processEmailCampaignQueue(env:Env){
  if(!env.RESEND_API_KEY)return;
- const rows=await env.DB.prepare("SELECT r.id,r.email,r.tracking_token,r.referral_code,r.error_message,c.id AS campaign_id,c.subject,campaign_id FROM email_campaign_recipients r JOIN email_campaigns c ON c.id=r.campaign_id WHERE r.status='queued' ORDER BY c.created_at ASC,r.created_at ASC LIMIT 25").all<{id:string;email:string;tracking_token:string;referral_code:string|null;error_message:string|null;campaign_id:string;subject:string}>();
+ const rows=await env.DB.prepare("SELECT r.id,r.email,r.tracking_token,r.referral_code,r.error_message,c.id AS campaign_id,c.subject,c.html_template FROM email_campaign_recipients r JOIN email_campaigns c ON c.id=r.campaign_id WHERE r.status='queued' ORDER BY c.created_at ASC,r.created_at ASC LIMIT 25").all<{id:string;email:string;tracking_token:string;referral_code:string|null;error_message:string|null;campaign_id:string;subject:string}>();
  for(const row of rows.results){
   const attempts=Number((row.error_message||"").match(/^retry:(\\d+)/)?.[1]||0);
   const token=row.tracking_token;
   try{
-   const recipientTemplate=await env.DB.prepare("SELECT html_template FROM email_campaign_templates WHERE id='default'").first<{html_template:string}>().catch(()=>null);
-   const sourceHtml=recipientTemplate?.html_template||"";
+   const sourceHtml=row.html_template||"";
    if(!sourceHtml){await env.DB.prepare("UPDATE email_campaign_recipients SET status='failed',error_message='Campaign template was not available to the delivery worker.' WHERE id=? AND status='queued'").bind(row.id).run();continue;}
    const trackedUrl="https://sethis.online/e/c/"+token;
    let personalised=sourceHtml.replace(/href=(["'])https:\\/\\/t\\.me\\/settlethisbot\\?start=ref_[A-Za-z0-9_-]+\\1/gi,'href="'+trackedUrl+'"');
