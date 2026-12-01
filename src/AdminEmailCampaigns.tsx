@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState} from "react";
 import "./AdminEmailCampaigns.css";
 
-type Campaign={id:string;name:string;subject:string;status:string;recipient_count:number;accepted_count:number;failed_count:number;opens:number;clicks:number;telegram_starts:number;created_at:string;sent_at?:string|null};
+type Campaign={id:string;name:string;subject:string;status:string;recipient_count:number;accepted_count:number;failed_count:number;opens:number;clicks:number;open_rate:number;click_rate:number;telegram_starts:number;created_at:string;sent_at?:string|null};
 type Contact={email:string;first_name?:string|null;last_name?:string|null;unsubscribed?:boolean};
 const BOT_URL="https://t.me/settlethisbot?start=ref_F2D0A5672AC2";
 const SUBJECT="🚀 A New Telegram Rewards Project Is Here — Meet SETHIS!";
@@ -25,11 +25,11 @@ export default function AdminEmailCampaigns(){
  <label>ADD OTHER RECIPIENT EMAILS · OPTIONAL<textarea rows={2} value={extra} onChange={e=>setExtra(e.target.value)} placeholder="Paste email addresses separated by commas or new lines"/></label>
  <div className="admin-email-template-head"><div><b>SETHIS ANNOUNCEMENT TEMPLATE</b><small>Coral and deep-plum design · mobile-friendly HTML · personalised tracking links</small></div><button type="button" className="admin-refresh" onClick={()=>setShowHtml(v=>!v)}>{showHtml?"HIDE HTML":"EDIT HTML"}</button></div>
  {showHtml?<textarea className="admin-email-html-editor" rows={18} value={html} onChange={e=>setHtml(e.target.value)}/>:<iframe sandbox="" title="Email preview" className="admin-email-preview" srcDoc={html.replace(/<\/body>/i,"<img src='https://sethis.online/email-preview-pixel.png' width='1' height='1' alt='' /></body>")}/>}
- <div className="admin-email-send-row"><span>Recipients are filtered against your unsubscribe suppression list before sending.</span><button className="admin-primary" disabled={!keyReady||busy||loading||!recipients.length||!subject.trim()||!html.trim()} onClick={()=>void send()}>{busy?"SENDING CAMPAIGN…":"SEND EMAIL CAMPAIGN"}</button></div>
+ <div className="admin-email-send-row"><span>Only active subscribed Resend contacts are eligible; SETHIS unsubscribes are suppressed.</span><button className="admin-primary" disabled={!keyReady||busy||loading||!recipients.length||!subject.trim()||!html.trim()} onClick={()=>void send()}>{busy?"SENDING CAMPAIGN…":"SEND EMAIL CAMPAIGN"}</button></div>
  {notice&&<div className="admin-notice">{notice}</div>}{error&&<div className="admin-error">{error}</div>}
  </div>
  <div className="admin-email-history"><div className="admin-detail-head"><div><small>FIRST-PARTY MEASUREMENT</small><h2>Campaign performance</h2><p>These figures are recorded in SETHIS D1, not copied from Resend.</p></div></div>
- <div className="admin-email-campaign-table"><div className="admin-email-campaign-row header"><span>CAMPAIGN</span><span>SENT</span><span>OPENS</span><span>CLICKS</span><span>BOT STARTS</span><span>STATUS</span></div>{campaigns.map(c=><div className="admin-email-campaign-row" key={c.id}><span><b>{c.name}</b><small>{c.subject}</small><small>{new Date(c.created_at+"Z").toLocaleString()}</small></span><span>{c.accepted_count}/{c.recipient_count}</span><span>{c.opens.toLocaleString()}</span><span>{c.clicks.toLocaleString()}</span><span>{c.telegram_starts.toLocaleString()}</span><span>{c.status}</span></div>)}{!campaigns.length&&!loading&&<p className="admin-rule">No email campaigns have been sent from this dashboard yet.</p>}</div>
+ <div className="admin-email-campaign-table"><div className="admin-email-campaign-row header"><span>CAMPAIGN</span><span>SENT</span><span>OPENS</span><span>CLICKS</span><span>BOT STARTS</span><span>STATUS</span></div>{campaigns.map(c=><div className="admin-email-campaign-row" key={c.id}><span><b>{c.name}</b><small>{c.subject}</small><small>{new Date(c.created_at+"Z").toLocaleString()}</small></span><span>{c.accepted_count}/{c.recipient_count}</span><span>{c.opens.toLocaleString()}<small>{c.open_rate}% of accepted</small></span><span>{c.clicks.toLocaleString()}<small>{c.click_rate}% of accepted</small></span><span>{c.telegram_starts.toLocaleString()}</span><span>{c.status}</span></div>)}{!campaigns.length&&!loading&&<p className="admin-rule">No email campaigns have been sent from this dashboard yet.</p>}</div>
  </div>
  </section>;
 }
