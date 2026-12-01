@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS email_campaign_recipients (
   campaign_id TEXT NOT NULL REFERENCES email_campaigns(id) ON DELETE CASCADE,
   email TEXT NOT NULL,
   tracking_token TEXT NOT NULL UNIQUE,
+  referral_code TEXT,
   status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','accepted','failed','unsubscribed')),
   resend_email_id TEXT,
   error_message TEXT,
