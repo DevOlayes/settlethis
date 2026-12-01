@@ -574,9 +574,9 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
    const eligible=recipients.filter(x=>allowed.has(x)&&!suppressed.has(x));
    const rejected=recipients.length-eligible.length;
    if(!eligible.length)return json({error:"No selected addresses are eligible. Only opted-in contacts stored in SETHIS D1 can receive campaigns; unsubscribed addresses remain suppressed."},400);
+   const safeHtml=html.replace(/<script[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi,"").replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi,"");
    const campaignId=id();
    await env.DB.prepare("INSERT INTO email_campaigns(id,name,subject,html_template,status,recipient_count,created_by) VALUES(?,?,?,?,'sending',?,?)").bind(campaignId,nameValue,subject,safeHtml,eligible.length,String(admin)).run();
-   const safeHtml=html.replace(/<script[^>]*>[\\s\\S]*?<\\/script>/gi,"").replace(/<iframe[^>]*>[\\s\\S]*?<\\/iframe>/gi,"").replace(/\\son[a-z]+\\s*=\\s*("[^"]*"|'[^']*')/gi,"");
    const sourceLink=safeHtml.match(/https:\\/\\/t\\.me\\/settlethisbot\\?start=ref_([A-Za-z0-9_-]+)/i);
    const referralCode=sourceLink?.[1]?.toUpperCase()||null;
    for(let offset=0;offset<eligible.length;offset+=250){
