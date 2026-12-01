@@ -292,7 +292,38 @@ async function runRetentionNudges(env:Env){
   }catch(error){console.error("Retention reminder failed",error instanceof Error?error.message:String(error));}
  }
 }
-export default {async scheduled(controller:any,env:Env,ctx:{waitUntil(promise:Promise<unknown>):void}){ctx.waitUntil((async()=>{try{const leaders=await env.DB.prepare("SELECT user_id FROM community_leaders").all<{user_id:string}>();for(const leader of leaders.results)await syncCommunityLeader(leader.user_id,env);}catch{}try{await env.DB.prepare("UPDATE football_quizzes SET status='closed',updated_at=CURRENT_TIMESTAMP WHERE status='published' AND julianday(closes_at)<=julianday('now')").run();}catch{}try{await runRetentionNudges(env);}catch(error){console.error("Retention reminder scheduler failed",error instanceof Error?error.message:String(error));}})());},async fetch(request:Request,env:Env):Promise<Response>{
+async function processEmailCampaignQueue(env:Env){
+ if(!env.RESEND_API_KEY)return;
+ const rows=await env.DB.prepare("SELECT r.id,r.email,r.tracking_token,r.referral_code,r.error_message,c.id AS campaign_id,c.subject,campaign_id FROM email_campaign_recipients r JOIN email_campaigns c ON c.id=r.campaign_id WHERE r.status='queued' ORDER BY c.created_at ASC,r.created_at ASC LIMIT 25").all<{id:string;email:string;tracking_token:string;referral_code:string|null;error_message:string|null;campaign_id:string;subject:string}>();
+ for(const row of rows.results){
+  const attempts=Number((row.error_message||"").match(/^retry:(\\d+)/)?.[1]||0);
+  const token=row.tracking_token;
+  try{
+   const recipientTemplate=await env.DB.prepare("SELECT html_template FROM email_campaign_templates WHERE id='default'").first<{html_template:string}>().catch(()=>null);
+   const sourceHtml=recipientTemplate?.html_template||"";
+   if(!sourceHtml){await env.DB.prepare("UPDATE email_campaign_recipients SET status='failed',error_message='Campaign template was not available to the delivery worker.' WHERE id=? AND status='queued'").bind(row.id).run();continue;}
+   const trackedUrl="https://sethis.online/e/c/"+token;
+   let personalised=sourceHtml.replace(/href=(["'])https:\\/\\/t\\.me\\/settlethisbot\\?start=ref_[A-Za-z0-9_-]+\\1/gi,'href="'+trackedUrl+'"');
+   personalised=personalised.replace(/href=(["'])https:\\/\\/sethis\\.online\\/e\\/unsubscribe\\1/gi,'href="https://sethis.online/e/u/'+token+'"');
+   personalised=personalised.replace(/<\\/body>/i,'<img src="https://sethis.online/e/o/'+token+'.gif" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;" /></body>');
+   const plain="Meet SETHIS — a football gaming and token rewards ecosystem on Telegram. Explore Mystery Player and Football Runner, and participate in eligible activities for SETHIS rewards. Join: "+trackedUrl+"\\n\\nUnsubscribe: https://sethis.online/e/u/"+token;
+   const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:"SETHIS <noreply@mail.sethis.online>",to:[row.email],subject:row.subject,html:personalised,text:plain,headers:{"List-Unsubscribe":"<https://sethis.online/e/u/"+token+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"},tags:[{name:"campaign_id",value:row.campaign_id}]})});
+   const result=await response.json().catch(()=>({})) as {id?:string;message?:string};
+   if(response.ok&&result.id){await env.DB.prepare("UPDATE email_campaign_recipients SET status='accepted',resend_email_id=?,sent_at=CURRENT_TIMESTAMP,error_message=NULL WHERE id=? AND status='queued'").bind(result.id,row.id).run();}
+   else if(response.status===429||response.status>=500){
+    const next=attempts+1;
+    if(next>=5)await env.DB.prepare("UPDATE email_campaign_recipients SET status='failed',error_message=? WHERE id=? AND status='queued'").bind(String(result.message||"Resend temporary error; retry limit reached").slice(0,280),row.id).run();
+    else await env.DB.prepare("UPDATE email_campaign_recipients SET error_message=? WHERE id=? AND status='queued'").bind("retry:"+next+" "+String(result.message||"Temporary Resend error").slice(0,250),row.id).run();
+   }else await env.DB.prepare("UPDATE email_campaign_recipients SET status='failed',error_message=? WHERE id=? AND status='queued'").bind(String(result.message||"Resend rejected the message").slice(0,300),row.id).run();
+  }catch(error){
+   const next=attempts+1;
+   if(next>=5)await env.DB.prepare("UPDATE email_campaign_recipients SET status='failed',error_message=? WHERE id=? AND status='queued'").bind(String(error).slice(0,300),row.id).run();
+   else await env.DB.prepare("UPDATE email_campaign_recipients SET error_message=? WHERE id=? AND status='queued'").bind("retry:"+next+" "+String(error).slice(0,250),row.id).run();
+  }
+ }
+ await env.DB.prepare("UPDATE email_campaigns SET accepted_count=(SELECT COUNT(*) FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='accepted'),failed_count=(SELECT COUNT(*) FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='failed'),status=CASE WHEN EXISTS(SELECT 1 FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='queued') THEN 'sending' WHEN EXISTS(SELECT 1 FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='accepted') THEN CASE WHEN EXISTS(SELECT 1 FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='failed') THEN 'partial' ELSE 'sent' END ELSE 'failed' END,sent_at=CASE WHEN NOT EXISTS(SELECT 1 FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='queued') THEN COALESCE(sent_at,CURRENT_TIMESTAMP) ELSE sent_at END WHERE status='sending'").run();
+}
+export default {async scheduled(controller:any,env:Env,ctx:{waitUntil(promise:Promise<unknown>):void}){ctx.waitUntil((async()=>{try{const leaders=await env.DB.prepare("SELECT user_id FROM community_leaders").all<{user_id:string}>();for(const leader of leaders.results)await syncCommunityLeader(leader.user_id,env);}catch{}try{await env.DB.prepare("UPDATE football_quizzes SET status='closed',updated_at=CURRENT_TIMESTAMP WHERE status='published' AND julianday(closes_at)<=julianday('now')").run();}catch{}try{await runRetentionNudges(env);}catch(error){console.error("Retention reminder scheduler failed",error instanceof Error?error.message:String(error));}try{await processEmailCampaignQueue(env);}catch(error){console.error("Email campaign queue processor failed",error instanceof Error?error.message:String(error));}})());},async fetch(request:Request,env:Env):Promise<Response>{
  const url=new URL(request.url),path=url.pathname;
  const retiredPaths=["/api/sponsorship","/api/sponsorship/events","/api/affiliates","/api/affiliates/click","/api/my-courts","/api/settle-argument","/api/courts","/api/pool-court","/api/court-suggestions","/api/my-suggestions","/api/reactions","/api/admin/mystery-players","/api/admin/pools","/api/admin/sponsorship/metrics","/api/admin/sponsorship","/api/admin/affiliates","/api/admin/settle-argument","/api/admin/debate-candidates","/api/admin/debate-review","/api/admin/debate-ingest","/api/admin/courts","/api/admin/polls","/api/admin/competition-catalogue","/api/discovery","/api/match-archive","/api/mystery-game","/api/mystery-game/presence","/api/mystery-game/start"];
  const retiredPrefixes=["/api/mystery-game","/api/courts","/api/pool-court","/api/admin/courts","/api/admin/pools","/api/admin/sponsorship","/api/admin/affiliates","/api/admin/settle-argument","/api/admin/debate","/api/admin/polls","/api/polls","/api/court-suggestions","/api/my-suggestions","/api/admin/host-proposals","/api/admin/staff","/api/staff"];
@@ -522,10 +553,10 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
    const body=await request.json() as {emails?:unknown;consent_confirmed?:unknown};
    if(body.consent_confirmed!==true)return json({error:"Confirm that every imported address has opted in to SETHIS email updates."},400);
    const emails=Array.isArray(body.emails)?Array.from(new Set(body.emails.filter((x):x is string=>typeof x==="string").map(x=>x.trim().toLowerCase()).filter(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))):[];
-   if(!emails.length||emails.length>100)return json({error:"Import between 1 and 100 valid email addresses at a time."},400);
-   let imported=0;
-   for(const email of emails){await env.DB.prepare("INSERT INTO email_campaign_contacts(email,source) VALUES(?,'admin_import') ON CONFLICT(email) DO UPDATE SET updated_at=CURRENT_TIMESTAMP WHERE email_campaign_contacts.unsubscribed=0").bind(email).run();imported+=1;}
-   return json({ok:true,processed:imported});
+   if(!emails.length||emails.length>250)return json({error:"Each upload segment can contain up to 250 valid email addresses. The admin uploader automatically divides larger files into segments."},400);
+   const statements=emails.map(email=>env.DB.prepare("INSERT INTO email_campaign_contacts(email,source) VALUES(?,'admin_import') ON CONFLICT(email) DO UPDATE SET updated_at=CURRENT_TIMESTAMP WHERE email_campaign_contacts.unsubscribed=0").bind(email));
+   await env.DB.batch(statements);
+   return json({ok:true,processed:emails.length});
   }catch(error){console.error("email_contact_import_failed",error instanceof Error?error.message:String(error));return json({error:"The email contacts could not be imported."},503);}
  }
  if(path==="/api/admin/email-campaigns"&&request.method==="POST"){
@@ -535,42 +566,29 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
   try{
    const body=await request.json() as {name?:unknown;subject?:unknown;html?:unknown;recipients?:unknown};
    const nameValue=textField(body.name,120),subject=typeof body.subject==="string"?body.subject.trim().slice(0,180):"",html=typeof body.html==="string"?body.html:"";
-   const recipients=Array.isArray(body.recipients)?Array.from(new Set(body.recipients.filter((x):x is string=>typeof x==="string").map(x=>x.trim().toLowerCase()).filter(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))):[];
-   if(nameValue.length<3||subject.length<3||html.length<200||html.length>180000||!recipients.length||recipients.length>20)return json({error:"Enter a campaign name, subject, valid HTML template and between 1 and 20 valid recipient addresses per campaign."},400);
+   const recipients=Array.isArray(body.recipients)?Array.from(new Set(body.recipients.filter((x):x is string=>typeof x==="string").map(x=>x.trim().toLowerCase()).filter(x=>/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(x)))):[];
+   if(nameValue.length<3||subject.length<3||html.length<200||html.length>180000||!recipients.length||recipients.length>30000)return json({error:"Enter a campaign name, subject, valid HTML template and between 1 and 30,000 recipient addresses."},400);
    const suppressionRows=await env.DB.prepare("SELECT email FROM email_suppressions").all<{email:string}>();
    const suppressed=new Set(suppressionRows.results.map(x=>x.email.toLowerCase()));
    const contactRows=await env.DB.prepare("SELECT email FROM email_campaign_contacts WHERE unsubscribed=0").all<{email:string}>();
    const allowed=new Set(contactRows.results.map(x=>x.email.toLowerCase()));
    const eligible=recipients.filter(x=>allowed.has(x)&&!suppressed.has(x));
    const rejected=recipients.length-eligible.length;
-   if(!eligible.length)return json({error:"No selected addresses are eligible. Add contacts to the SETHIS admin audience only after they have opted in, and remove anyone who has unsubscribed."},400);
-   if(eligible.length>20)return json({error:"For reliable delivery, send no more than 20 contacts per campaign. Split the audience into smaller batches."},400);
+   if(!eligible.length)return json({error:"No selected addresses are eligible. Only opted-in contacts stored in SETHIS D1 can receive campaigns; unsubscribed addresses remain suppressed."},400);
    const campaignId=id();
    await env.DB.prepare("INSERT INTO email_campaigns(id,name,subject,status,recipient_count,created_by) VALUES(?,?,?,'sending',?,?)").bind(campaignId,nameValue,subject,eligible.length,String(admin)).run();
-   let accepted=0,failed=0;
-   const safeHtml=html.replace(/<script[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi,"").replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi,"");
-   const sourceLink=safeHtml.match(/https:\/\/t\.me\/settlethisbot\?start=ref_([A-Za-z0-9_-]+)/i);
+   const safeHtml=html.replace(/<script[^>]*>[\\s\\S]*?<\\/script>/gi,"").replace(/<iframe[^>]*>[\\s\\S]*?<\\/iframe>/gi,"").replace(/\\son[a-z]+\\s*=\\s*("[^"]*"|'[^']*')/gi,"");
+   const sourceLink=safeHtml.match(/https:\\/\\/t\\.me\\/settlethisbot\\?start=ref_([A-Za-z0-9_-]+)/i);
    const referralCode=sourceLink?.[1]?.toUpperCase()||null;
-   for(const [recipientIndex,email] of eligible.entries()){
-    const token=crypto.randomUUID().replace(/-/g,"").slice(0,28);
-    await env.DB.prepare("INSERT INTO email_campaign_recipients(id,campaign_id,email,tracking_token,referral_code,status) VALUES(?,?,?,?,?,'queued')").bind(id(),campaignId,email,token,referralCode).run();
-    const trackedUrl="https://sethis.online/e/c/"+token;
-    let personalised=safeHtml.replace(/href=(["'])https:\/\/t\.me\/settlethisbot\?start=ref_[A-Za-z0-9_-]+\1/gi,'href="'+trackedUrl+'"');
-    personalised=personalised.replace(/href=(["'])https:\/\/sethis\.online\/e\/unsubscribe\1/gi,'href="https://sethis.online/e/u/'+token+'"');
-    personalised=personalised.replace(/<\/body>/i,'<img src="https://sethis.online/e/o/'+token+'.gif" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;" /></body>');
-    const plain="Meet SETHIS — a football gaming and token rewards ecosystem on Telegram. Explore Mystery Player and Football Runner, and participate in eligible activities for SETHIS rewards. Join: "+trackedUrl+"\n\nUnsubscribe: https://sethis.online/e/u/"+token;
-    try{
-     const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:"SETHIS <noreply@mail.sethis.online>",to:[email],subject,html:personalised,text:plain,headers:{"List-Unsubscribe":"<https://sethis.online/e/u/"+token+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"},tags:[{name:"campaign_id",value:campaignId}]})});
-     const result=await response.json().catch(()=>({})) as {id?:string;message?:string};
-     if(response.ok&&result.id){accepted++;await env.DB.prepare("UPDATE email_campaign_recipients SET status='accepted',resend_email_id=?,sent_at=CURRENT_TIMESTAMP WHERE tracking_token=?").bind(result.id,token).run();}
-     else{failed++;await env.DB.prepare("UPDATE email_campaign_recipients SET status='failed',error_message=? WHERE tracking_token=?").bind(String(result.message||"Resend rejected the message").slice(0,300),token).run();}
-    }catch(error){failed++;await env.DB.prepare("UPDATE email_campaign_recipients SET status='failed',error_message=? WHERE tracking_token=?").bind(String(error).slice(0,300),token).run();}
-    if(recipientIndex<eligible.length-1)await new Promise(resolve=>setTimeout(resolve,550));
+   for(let offset=0;offset<eligible.length;offset+=250){
+    const statements=eligible.slice(offset,offset+250).map(email=>{
+     const token=crypto.randomUUID().replace(/-/g,"").slice(0,28);
+     return env.DB.prepare("INSERT INTO email_campaign_recipients(id,campaign_id,email,tracking_token,referral_code,status) VALUES(?,?,?,?,?,'queued')").bind(id(),campaignId,email,token,referralCode);
+    });
+    await env.DB.batch(statements);
    }
-   const status=accepted===eligible.length?"sent":accepted>0?"partial":"failed";
-   await env.DB.prepare("UPDATE email_campaigns SET status=?,accepted_count=?,failed_count=?,sent_at=CURRENT_TIMESTAMP WHERE id=?").bind(status,accepted,failed,campaignId).run();
-   return json({campaign_id:campaignId,accepted,failed,excluded_or_unsubscribed:rejected,status});
-  }catch(error){console.error("email_campaign_send_failed",error instanceof Error?error.message:String(error));return json({error:"The email campaign could not be completed. Check the campaign record and Worker logs before retrying."},503);}
+   return json({campaign_id:campaignId,queued:eligible.length,accepted:0,failed:0,excluded_or_unsubscribed:rejected,status:"sending",message:"Campaign safely queued in SETHIS D1. Delivery will continue automatically in small batches through Resend."});
+  }catch(error){console.error("email_campaign_queue_failed",error instanceof Error?error.message:String(error));return json({error:"The email campaign could not be queued. Check the campaign record and Worker logs before retrying."},503);}
  }
  const openTrack=path.match(/^\/e\/o\/([a-f0-9]{28})\.gif$/i);
  if(openTrack&&request.method==="GET"){
