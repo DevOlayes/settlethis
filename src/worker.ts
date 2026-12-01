@@ -294,18 +294,18 @@ async function runRetentionNudges(env:Env){
 }
 async function processEmailCampaignQueue(env:Env){
  if(!env.RESEND_API_KEY)return;
- const rows=await env.DB.prepare("SELECT r.id,r.email,r.tracking_token,r.referral_code,r.error_message,c.id AS campaign_id,c.subject,c.html_template FROM email_campaign_recipients r JOIN email_campaigns c ON c.id=r.campaign_id WHERE r.status='queued' ORDER BY c.created_at ASC,r.created_at ASC LIMIT 25").all<{id:string;email:string;tracking_token:string;referral_code:string|null;error_message:string|null;campaign_id:string;subject:string}>();
+ const rows=await env.DB.prepare("SELECT r.id,r.email,r.tracking_token,r.error_message,c.id AS campaign_id,c.subject,c.html_template FROM email_campaign_recipients r JOIN email_campaigns c ON c.id=r.campaign_id WHERE r.status='queued' ORDER BY c.created_at ASC,r.created_at ASC LIMIT 25").all<{id:string;email:string;tracking_token:string;error_message:string|null;campaign_id:string;subject:string;html_template:string}>();
  for(const row of rows.results){
-  const attempts=Number((row.error_message||"").match(/^retry:(\\d+)/)?.[1]||0);
+  const attempts=Number((row.error_message||"").match(/^retry:(\d+)/)?.[1]||0);
   const token=row.tracking_token;
   try{
    const sourceHtml=row.html_template||"";
    if(!sourceHtml){await env.DB.prepare("UPDATE email_campaign_recipients SET status='failed',error_message='Campaign template was not available to the delivery worker.' WHERE id=? AND status='queued'").bind(row.id).run();continue;}
    const trackedUrl="https://sethis.online/e/c/"+token;
-   let personalised=sourceHtml.replace(/href=(["'])https:\\/\\/t\\.me\\/settlethisbot\\?start=ref_[A-Za-z0-9_-]+\\1/gi,'href="'+trackedUrl+'"');
-   personalised=personalised.replace(/href=(["'])https:\\/\\/sethis\\.online\\/e\\/unsubscribe\\1/gi,'href="https://sethis.online/e/u/'+token+'"');
-   personalised=personalised.replace(/<\\/body>/i,'<img src="https://sethis.online/e/o/'+token+'.gif" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;" /></body>');
-   const plain="Meet SETHIS — a football gaming and token rewards ecosystem on Telegram. Explore Mystery Player and Football Runner, and participate in eligible activities for SETHIS rewards. Join: "+trackedUrl+"\\n\\nUnsubscribe: https://sethis.online/e/u/"+token;
+   let personalised=sourceHtml.replace(/href=(["'])https:\/\/t\.me\/settlethisbot\?start=ref_[A-Za-z0-9_-]+\1/gi,'href="'+trackedUrl+'"');
+   personalised=personalised.replace(/href=(["'])https:\/\/sethis\.online\/e\/unsubscribe\1/gi,'href="https://sethis.online/e/u/'+token+'"');
+   personalised=personalised.replace(/<\/body>/i,'<img src="https://sethis.online/e/o/'+token+'.gif" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;" /></body>');
+   const plain="Meet SETHIS — a football gaming and token rewards ecosystem on Telegram. Explore Mystery Player and Football Runner, and participate in eligible activities for SETHIS rewards. Join: "+trackedUrl+"\n\nUnsubscribe: https://sethis.online/e/u/"+token;
    const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:"SETHIS <noreply@mail.sethis.online>",to:[row.email],subject:row.subject,html:personalised,text:plain,headers:{"List-Unsubscribe":"<https://sethis.online/e/u/"+token+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"},tags:[{name:"campaign_id",value:row.campaign_id}]})});
    const result=await response.json().catch(()=>({})) as {id?:string;message?:string};
    if(response.ok&&result.id){await env.DB.prepare("UPDATE email_campaign_recipients SET status='accepted',resend_email_id=?,sent_at=CURRENT_TIMESTAMP,error_message=NULL WHERE id=? AND status='queued'").bind(result.id,row.id).run();}
@@ -319,6 +319,7 @@ async function processEmailCampaignQueue(env:Env){
    if(next>=5)await env.DB.prepare("UPDATE email_campaign_recipients SET status='failed',error_message=? WHERE id=? AND status='queued'").bind(String(error).slice(0,300),row.id).run();
    else await env.DB.prepare("UPDATE email_campaign_recipients SET error_message=? WHERE id=? AND status='queued'").bind("retry:"+next+" "+String(error).slice(0,250),row.id).run();
   }
+  await new Promise(resolve=>setTimeout(resolve,550));
  }
  await env.DB.prepare("UPDATE email_campaigns SET accepted_count=(SELECT COUNT(*) FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='accepted'),failed_count=(SELECT COUNT(*) FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='failed'),status=CASE WHEN EXISTS(SELECT 1 FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='queued') THEN 'sending' WHEN EXISTS(SELECT 1 FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='accepted') THEN CASE WHEN EXISTS(SELECT 1 FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='failed') THEN 'partial' ELSE 'sent' END ELSE 'failed' END,sent_at=CASE WHEN NOT EXISTS(SELECT 1 FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='queued') THEN COALESCE(sent_at,CURRENT_TIMESTAMP) ELSE sent_at END WHERE status='sending'").run();
 }
