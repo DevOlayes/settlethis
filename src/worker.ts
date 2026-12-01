@@ -293,8 +293,9 @@ async function runRetentionNudges(env:Env){
  }
 }
 async function processEmailCampaignQueue(env:Env){
- if(!env.RESEND_API_KEY)return;
- const rows=await env.DB.prepare("SELECT r.id,r.email,r.tracking_token,r.error_message,c.id AS campaign_id,c.subject,c.html_template FROM email_campaign_recipients r JOIN email_campaigns c ON c.id=r.campaign_id WHERE r.status='queued' ORDER BY c.created_at ASC,r.created_at ASC LIMIT 25").all<{id:string;email:string;tracking_token:string;error_message:string|null;campaign_id:string;subject:string;html_template:string}>();
+ if(!env.RESEND_API_KEY){console.error("Email campaign queue skipped: RESEND_API_KEY binding is missing.");return;}
+ const rows=await env.DB.prepare("SELECT r.id,r.email,r.tracking_token,r.error_message,c.id AS campaign_id,c.subject,c.html_template FROM email_campaign_recipients r JOIN email_campaigns c ON c.id=r.campaign_id WHERE r.status='queued' ORDER BY c.created_at ASC,r.created_at ASC LIMIT 50").all<{id:string;email:string;tracking_token:string;error_message:string|null;campaign_id:string;subject:string;html_template:string}>();
+ console.log("Email campaign queue batch started",{batchSize:rows.results.length});
  for(const row of rows.results){
   const attempts=Number((row.error_message||"").match(/^retry:(\d+)/)?.[1]||0);
   const token=row.tracking_token;
@@ -322,6 +323,7 @@ async function processEmailCampaignQueue(env:Env){
   await new Promise(resolve=>setTimeout(resolve,550));
  }
  await env.DB.prepare("UPDATE email_campaigns SET accepted_count=(SELECT COUNT(*) FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='accepted'),failed_count=(SELECT COUNT(*) FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='failed'),status=CASE WHEN EXISTS(SELECT 1 FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='queued') THEN 'sending' WHEN EXISTS(SELECT 1 FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='accepted') THEN CASE WHEN EXISTS(SELECT 1 FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='failed') THEN 'partial' ELSE 'sent' END ELSE 'failed' END,sent_at=CASE WHEN NOT EXISTS(SELECT 1 FROM email_campaign_recipients r WHERE r.campaign_id=email_campaigns.id AND r.status='queued') THEN COALESCE(sent_at,CURRENT_TIMESTAMP) ELSE sent_at END WHERE status='sending'").run();
+ console.log("Email campaign queue batch completed",{batchSize:rows.results.length});
 }
 export default {async scheduled(controller:any,env:Env,ctx:{waitUntil(promise:Promise<unknown>):void}){ctx.waitUntil((async()=>{if(new Date(controller.scheduledTime).getUTCMinutes()%15===0){try{const leaders=await env.DB.prepare("SELECT user_id FROM community_leaders").all<{user_id:string}>();for(const leader of leaders.results)await syncCommunityLeader(leader.user_id,env);}catch{}try{await env.DB.prepare("UPDATE football_quizzes SET status='closed',updated_at=CURRENT_TIMESTAMP WHERE status='published' AND julianday(closes_at)<=julianday('now')").run();}catch{}try{await runRetentionNudges(env);}catch(error){console.error("Retention reminder scheduler failed",error instanceof Error?error.message:String(error));}}try{await processEmailCampaignQueue(env);}catch(error){console.error("Email campaign queue processor failed",error instanceof Error?error.message:String(error));}})());},async fetch(request:Request,env:Env):Promise<Response>{
  const url=new URL(request.url),path=url.pathname;
