@@ -302,8 +302,24 @@ async function processEmailCampaignQueue(env:Env){
   console.error("Email campaign queue skipped: RESEND_API_KEY binding is missing or empty.");
   return;
  }
- const rows=await env.DB.prepare("SELECT r.id,r.email,r.tracking_token,r.error_message,c.id AS campaign_id,c.subject,c.html_template FROM email_campaign_recipients r JOIN email_campaigns c ON c.id=r.campaign_id WHERE r.status='queued' ORDER BY c.created_at ASC,r.created_at ASC LIMIT 50").all<{id:string;email:string;tracking_token:string;error_message:string|null;campaign_id:string;subject:string;html_template:string}>();
- await env.DB.prepare("UPDATE email_campaign_processor_runs SET selected_count=?,outcome='processing' WHERE id=?").bind(rows.results.length,runId).run();
+ let rows:{results:Array<{id:string;email:string;tracking_token:string;error_message:string|null;campaign_id:string;subject:string;html_template:string}>};
+ try{
+  rows=await env.DB.prepare("SELECT r.id,r.email,r.tracking_token,r.error_message,c.id AS campaign_id,c.subject,c.html_template FROM email_campaign_recipients r JOIN email_campaigns c ON c.id=r.campaign_id WHERE r.status='queued' ORDER BY c.created_at ASC,r.created_at ASC LIMIT 50").all<{id:string;email:string;tracking_token:string;error_message:string|null;campaign_id:string;subject:string;html_template:string}>();
+ }catch(error){
+  const detail=String(error).slice(0,700);
+  await env.DB.prepare("UPDATE email_campaign_processor_runs SET outcome='queue_select_failed',completed_at=CURRENT_TIMESTAMP,error_message=? WHERE id=?").bind(detail,runId).run().catch(()=>{});
+  console.error("Email campaign queue selection failed",detail);
+  throw error;
+ }
+ try{
+  if(!rows||!Array.isArray(rows.results))throw new Error("D1 queue selection returned an invalid result shape.");
+  await env.DB.prepare("UPDATE email_campaign_processor_runs SET selected_count=?,outcome='processing' WHERE id=?").bind(rows.results.length,runId).run();
+ }catch(error){
+  const detail=String(error).slice(0,700);
+  await env.DB.prepare("UPDATE email_campaign_processor_runs SET outcome='queue_result_record_failed',completed_at=CURRENT_TIMESTAMP,error_message=? WHERE id=?").bind(detail,runId).run().catch(()=>{});
+  console.error("Email campaign queue result recording failed",detail);
+  throw error;
+ }
  console.log("Email campaign queue batch started",{batchSize:rows.results.length});
  for(const row of rows.results){
   const attempts=Number((row.error_message||"").match(/^retry:(\d+)/)?.[1]||0);
