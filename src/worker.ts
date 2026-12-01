@@ -507,7 +507,7 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
  if(path==="/api/admin/email-campaigns"&&request.method==="GET"){
   const admin=await editorialAdmin(request,env);if(!admin)return json({error:"A valid browser administrator session is required."},401);
   try{
-   const rows=await env.DB.prepare("SELECT c.id,c.name,c.subject,c.status,c.recipient_count,c.accepted_count,c.failed_count,c.created_at,c.sent_at,COALESCE(SUM(r.open_count),0) AS opens,COALESCE(SUM(r.click_count),0) AS clicks,COUNT(DISTINCT CASE WHEN r.telegram_started_at IS NOT NULL THEN r.telegram_user_id END) AS telegram_starts FROM email_campaigns c LEFT JOIN email_campaign_recipients r ON r.campaign_id=c.id GROUP BY c.id ORDER BY c.created_at DESC LIMIT 50").all<Record<string,unknown>>();
+   const rows=await env.DB.prepare("SELECT c.id,c.name,c.subject,c.status,c.recipient_count,c.accepted_count,c.failed_count,c.created_at,c.sent_at,COALESCE(SUM(r.open_count),0) AS opens,COALESCE(SUM(r.click_count),0) AS clicks,COUNT(DISTINCT CASE WHEN r.opened_at IS NOT NULL THEN r.email END) AS opens,COUNT(DISTINCT CASE WHEN r.clicked_at IS NOT NULL THEN r.email END) AS clicks,COUNT(DISTINCT CASE WHEN r.telegram_started_at IS NOT NULL THEN r.telegram_user_id END) AS telegram_starts FROM email_campaigns c LEFT JOIN email_campaign_recipients r ON r.campaign_id=c.id GROUP BY c.id ORDER BY c.created_at DESC LIMIT 50").all<Record<string,unknown>>();
    let contacts:Record<string,unknown>[]=[];
    if(env.RESEND_API_KEY){
     const headers={Authorization:"Bearer "+env.RESEND_API_KEY};
@@ -536,7 +536,7 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
    const body=await request.json() as {name?:unknown;subject?:unknown;html?:unknown;recipients?:unknown};
    const nameValue=textField(body.name,120),subject=typeof body.subject==="string"?body.subject.trim().slice(0,180):"",html=typeof body.html==="string"?body.html:"";
    const recipients=Array.isArray(body.recipients)?Array.from(new Set(body.recipients.filter((x):x is string=>typeof x==="string").map(x=>x.trim().toLowerCase()).filter(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))):[];
-   if(nameValue.length<3||subject.length<3||html.length<200||html.length>180000||!recipients.length||recipients.length>500)return json({error:"Enter a campaign name, subject, valid HTML template and between 1 and 500 valid recipient addresses."},400);
+   if(nameValue.length<3||subject.length<3||html.length<200||html.length>180000||!recipients.length||recipients.length>40)return json({error:"Enter a campaign name, subject, valid HTML template and between 1 and 40 valid recipient addresses per campaign."},400);
    const suppressionRows=await env.DB.prepare("SELECT email FROM email_suppressions").all<{email:string}>();
    const suppressed=new Set(suppressionRows.results.map(x=>x.email.toLowerCase()));
    const eligible=recipients.filter(x=>!suppressed.has(x));
@@ -544,13 +544,13 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
    const campaignId=id();
    await env.DB.prepare("INSERT INTO email_campaigns(id,name,subject,status,recipient_count,created_by) VALUES(?,?,?,'sending',?,?)").bind(campaignId,nameValue,subject,eligible.length,String(admin)).run();
    let accepted=0,failed=0;
-   const sourceLink=html.match(/https:\/\/t\.me\/settlethisbot\?start=ref_([A-Za-z0-9_-]+)/i);
+   const safeHtml=html.replace(/<script[\\s\\S]*?<\\/script>/gi,"").replace(/<iframe[\\s\\S]*?<\\/iframe>/gi,"").replace(/\\son[a-z]+\\s*=\\s*(\"[^\"]*\"|'[^']*')/gi,"");\n   const sourceLink=safeHtml.match(/https:\/\/t\.me\/settlethisbot\?start=ref_([A-Za-z0-9_-]+)/i);
    const referralCode=sourceLink?.[1]?.toUpperCase()||null;
    for(const email of eligible){
     const token=crypto.randomUUID().replace(/-/g,"").slice(0,28);
     await env.DB.prepare("INSERT INTO email_campaign_recipients(id,campaign_id,email,tracking_token,referral_code,status) VALUES(?,?,?,?,?,'queued')").bind(id(),campaignId,email,token,referralCode).run();
     const trackedUrl="https://sethis.online/e/c/"+token;
-    let personalised=html.replace(/href=(["'])https:\/\/t\.me\/settlethisbot\?start=ref_[A-Za-z0-9_-]+\1/gi,'href="'+trackedUrl+'"');
+    let personalised=safeHtml.replace(/href=(["'])https:\/\/t\.me\/settlethisbot\?start=ref_[A-Za-z0-9_-]+\1/gi,'href="'+trackedUrl+'"');
     personalised=personalised.replace(/href=(["'])https:\/\/sethis\.online\/e\/unsubscribe\1/gi,'href="https://sethis.online/e/u/'+token+'"');
     personalised=personalised.replace(/<\/body>/i,'<img src="https://sethis.online/e/o/'+token+'.gif" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;" /></body>');
     const plain="Meet SETHIS — a football gaming and token rewards ecosystem on Telegram. Explore Mystery Player and Football Runner, and participate in eligible activities for SETHIS rewards. Join: "+trackedUrl+"\n\nUnsubscribe: https://sethis.online/e/u/"+token;
