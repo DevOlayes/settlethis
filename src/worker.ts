@@ -304,7 +304,13 @@ async function processEmailCampaignQueue(env:Env){
  }
  let rows:{results:Array<{id:string;email:string;tracking_token:string;error_message:string|null;campaign_id:string;subject:string;html_template:string}>};
  try{
-  rows=await env.DB.prepare("SELECT r.id,r.email,r.tracking_token,r.error_message,c.id AS campaign_id,c.subject,c.html_template FROM email_campaign_recipients r JOIN email_campaigns c ON c.id=r.campaign_id WHERE r.status='queued' ORDER BY c.created_at ASC,r.created_at ASC LIMIT 50").all<{id:string;email:string;tracking_token:string;error_message:string|null;campaign_id:string;subject:string;html_template:string}>();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_email_campaign_recipients_campaign_status_created ON email_campaign_recipients(campaign_id,status,created_at)").run();
+  const campaign=await env.DB.prepare("SELECT c.id,c.subject,c.html_template FROM email_campaigns c WHERE c.status='sending' AND EXISTS(SELECT 1 FROM email_campaign_recipients r WHERE r.campaign_id=c.id AND r.status='queued') ORDER BY c.created_at ASC LIMIT 1").first<{id:string;subject:string;html_template:string}>();
+  if(!campaign)rows={results:[]};
+  else{
+   const recipients=await env.DB.prepare("SELECT id,email,tracking_token,error_message,campaign_id FROM email_campaign_recipients WHERE campaign_id=? AND status='queued' ORDER BY created_at ASC LIMIT 50").bind(campaign.id).all<{id:string;email:string;tracking_token:string;error_message:string|null;campaign_id:string}>();
+   rows={results:recipients.results.map(recipient=>({...recipient,subject:campaign.subject,html_template:campaign.html_template}))};
+  }
  }catch(error){
   const detail=String(error).slice(0,700);
   await env.DB.prepare("UPDATE email_campaign_processor_runs SET outcome='queue_select_failed',completed_at=CURRENT_TIMESTAMP,error_message=? WHERE id=?").bind(detail,runId).run().catch(()=>{});
