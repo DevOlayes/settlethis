@@ -507,26 +507,26 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
  if(path==="/api/admin/email-campaigns"&&request.method==="GET"){
   const admin=await editorialAdmin(request,env);if(!admin)return json({error:"A valid browser administrator session is required."},401);
   try{
-   const rows=await env.DB.prepare("SELECT c.id,c.name,c.subject,c.status,c.recipient_count,c.accepted_count,c.failed_count,c.created_at,c.sent_at,COALESCE(SUM(r.open_count),0) AS opens,COALESCE(SUM(r.click_count),0) AS clicks,COUNT(DISTINCT CASE WHEN r.opened_at IS NOT NULL THEN r.email END) AS opens,COUNT(DISTINCT CASE WHEN r.clicked_at IS NOT NULL THEN r.email END) AS clicks,COUNT(DISTINCT CASE WHEN r.telegram_started_at IS NOT NULL THEN r.telegram_user_id END) AS telegram_starts,ROUND(100.0*COUNT(DISTINCT CASE WHEN r.opened_at IS NOT NULL THEN r.email END)/NULLIF(c.accepted_count,0),1) AS open_rate,ROUND(100.0*COUNT(DISTINCT CASE WHEN r.clicked_at IS NOT NULL THEN r.email END)/NULLIF(c.accepted_count,0),1) AS click_rate FROM email_campaigns c LEFT JOIN email_campaign_recipients r ON r.campaign_id=c.id GROUP BY c.id ORDER BY c.created_at DESC LIMIT 50").all<Record<string,unknown>>();
-   let contacts:Record<string,unknown>[]=[];
-   if(env.RESEND_API_KEY){
-    const headers={Authorization:"Bearer "+env.RESEND_API_KEY};
-    const audiencesResponse=await fetch("https://api.resend.com/audiences",{headers});
-    if(audiencesResponse.ok){
-     const audiencesData=await audiencesResponse.json() as {data?:Array<{id:string}>};
-     for(const audience of (audiencesData.data||[]).slice(0,10)){
-      const contactResponse=await fetch("https://api.resend.com/audiences/"+encodeURIComponent(audience.id)+"/contacts?limit=100",{headers});
-      if(!contactResponse.ok)continue;
-      const contactData=await contactResponse.json() as {data?:Array<{email?:string;first_name?:string;last_name?:string;unsubscribed?:boolean}>};
-      contacts.push(...(contactData.data||[]).filter(x=>typeof x.email==="string").map(x=>({email:x.email,first_name:x.first_name||null,last_name:x.last_name||null,unsubscribed:x.unsubscribed===true})));
-     }
-    }
-   }
+   const rows=await env.DB.prepare("SELECT c.id,c.name,c.subject,c.status,c.recipient_count,c.accepted_count,c.failed_count,c.created_at,c.sent_at,COUNT(DISTINCT CASE WHEN r.opened_at IS NOT NULL THEN r.email END) AS opens,COUNT(DISTINCT CASE WHEN r.clicked_at IS NOT NULL THEN r.email END) AS clicks,COUNT(DISTINCT CASE WHEN r.telegram_started_at IS NOT NULL THEN r.telegram_user_id END) AS telegram_starts,ROUND(100.0*COUNT(DISTINCT CASE WHEN r.opened_at IS NOT NULL THEN r.email END)/NULLIF(c.accepted_count,0),1) AS open_rate,ROUND(100.0*COUNT(DISTINCT CASE WHEN r.clicked_at IS NOT NULL THEN r.email END)/NULLIF(c.accepted_count,0),1) AS click_rate FROM email_campaigns c LEFT JOIN email_campaign_recipients r ON r.campaign_id=c.id GROUP BY c.id ORDER BY c.created_at DESC LIMIT 50").all<Record<string,unknown>>();
+   const contactRows=await env.DB.prepare("SELECT email,first_name,last_name,unsubscribed FROM email_campaign_contacts ORDER BY created_at ASC").all<Record<string,unknown>>();
    const suppressed=await env.DB.prepare("SELECT email FROM email_suppressions").all<{email:string}>();
    const suppressionSet=new Set(suppressed.results.map(x=>x.email.toLowerCase()));
-   contacts=Array.from(new Map(contacts.map(x=>[String(x.email).toLowerCase(),{...x,unsubscribed:Boolean(x.unsubscribed)||suppressionSet.has(String(x.email).toLowerCase())}])).values());
+   const contacts=contactRows.results.map(x=>({email:String(x.email),first_name:x.first_name||null,last_name:x.last_name||null,unsubscribed:Boolean(x.unsubscribed)||suppressionSet.has(String(x.email).toLowerCase())}));
    return json({campaigns:rows.results.map(x=>({...x,recipient_count:Number(x.recipient_count)||0,accepted_count:Number(x.accepted_count)||0,failed_count:Number(x.failed_count)||0,opens:Number(x.opens)||0,clicks:Number(x.clicks)||0,telegram_starts:Number(x.telegram_starts)||0,open_rate:Number(x.open_rate)||0,click_rate:Number(x.click_rate)||0})),contacts,resend_configured:!!env.RESEND_API_KEY});
   }catch(error){console.error("email_campaign_list_failed",error instanceof Error?error.message:String(error));return json({error:"Email campaigns could not be loaded. Apply the latest database migration and check Resend configuration."},503);}
+ }
+ if(path==="/api/admin/email-campaign-contacts"&&request.method==="POST"){
+  if(!sameOrigin(request))return json({error:"Request origin could not be verified."},403);
+  const admin=await editorialAdmin(request,env);if(!admin)return json({error:"A valid browser administrator session is required."},401);
+  try{
+   const body=await request.json() as {emails?:unknown;consent_confirmed?:unknown};
+   if(body.consent_confirmed!==true)return json({error:"Confirm that every imported address has opted in to SETHIS email updates."},400);
+   const emails=Array.isArray(body.emails)?Array.from(new Set(body.emails.filter((x):x is string=>typeof x==="string").map(x=>x.trim().toLowerCase()).filter(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))):[];
+   if(!emails.length||emails.length>100)return json({error:"Import between 1 and 100 valid email addresses at a time."},400);
+   let imported=0;
+   for(const email of emails){const result=await env.DB.prepare("INSERT INTO email_campaign_contacts(email,source) VALUES(?,'admin_import') ON CONFLICT(email) DO UPDATE SET updated_at=CURRENT_TIMESTAMP WHERE email_campaign_contacts.unsubscribed=0").bind(email).run();imported+=1;}
+   return json({ok:true,processed:imported});
+  }catch(error){console.error("email_contact_import_failed",error instanceof Error?error.message:String(error));return json({error:"The email contacts could not be imported."},503);}
  }
  if(path==="/api/admin/email-campaigns"&&request.method==="POST"){
   if(!sameOrigin(request))return json({error:"Request origin could not be verified."},403);
@@ -539,20 +539,11 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
    if(nameValue.length<3||subject.length<3||html.length<200||html.length>180000||!recipients.length||recipients.length>40)return json({error:"Enter a campaign name, subject, valid HTML template and between 1 and 40 valid recipient addresses per campaign."},400);
    const suppressionRows=await env.DB.prepare("SELECT email FROM email_suppressions").all<{email:string}>();
    const suppressed=new Set(suppressionRows.results.map(x=>x.email.toLowerCase()));
-   const resendHeaders={Authorization:"Bearer "+env.RESEND_API_KEY};
-   const audiencesResponse=await fetch("https://api.resend.com/audiences",{headers:resendHeaders});
-   if(!audiencesResponse.ok)return json({error:"Resend could not verify the subscribed contact list. Refresh and try again."},502);
-   const audiencesData=await audiencesResponse.json() as {data?:Array<{id:string}>};
-   const allowed=new Set<string>(),resendUnsubscribed=new Set<string>();
-   for(const audience of (audiencesData.data||[]).slice(0,10)){
-    const contactResponse=await fetch("https://api.resend.com/audiences/"+encodeURIComponent(audience.id)+"/contacts?limit=100",{headers:resendHeaders});
-    if(!contactResponse.ok)continue;
-    const contactData=await contactResponse.json() as {data?:Array<{email?:string;unsubscribed?:boolean}>};
-    for(const contact of contactData.data||[]){if(typeof contact.email!=="string")continue;const address=contact.email.toLowerCase();if(contact.unsubscribed)resendUnsubscribed.add(address);else allowed.add(address);}
-   }
-   const eligible=recipients.filter(x=>allowed.has(x)&&!resendUnsubscribed.has(x)&&!suppressed.has(x));
+   const contactRows=await env.DB.prepare("SELECT email FROM email_campaign_contacts WHERE unsubscribed=0").all<{email:string}>();
+   const allowed=new Set(contactRows.results.map(x=>x.email.toLowerCase()));
+   const eligible=recipients.filter(x=>allowed.has(x)&&!suppressed.has(x));
    const rejected=recipients.length-eligible.length;
-   if(!eligible.length)return json({error:"No selected addresses are eligible. Campaigns can only go to active, subscribed contacts in your Resend audiences who have not unsubscribed from SETHIS."},400);
+   if(!eligible.length)return json({error:"No selected addresses are eligible. Add contacts to the SETHIS admin audience only after they have opted in, and remove anyone who has unsubscribed."},400);
    if(eligible.length>20)return json({error:"For reliable delivery, send no more than 20 contacts per campaign. Split the audience into smaller batches."},400);
    const campaignId=id();
    await env.DB.prepare("INSERT INTO email_campaigns(id,name,subject,status,recipient_count,created_by) VALUES(?,?,?,'sending',?,?)").bind(campaignId,nameValue,subject,eligible.length,String(admin)).run();
