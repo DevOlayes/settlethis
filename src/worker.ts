@@ -593,7 +593,7 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
   return Response.redirect("https://t.me/settlethisbot?start=eml_"+clickTrack[1],302);
  }
  const unsubscribeTrack=path.match(/^\/e\/u\/([a-f0-9]{28})$/i);
- if(unsubscribeTrack&&request.method==="GET"){
+ if(unsubscribeTrack&&(request.method==="GET"||request.method==="POST")){
   try{const recipient=await env.DB.prepare("SELECT email FROM email_campaign_recipients WHERE tracking_token=?").bind(unsubscribeTrack[1]).first<{email:string}>();if(recipient){await env.DB.prepare("INSERT OR IGNORE INTO email_suppressions(email,reason) VALUES(?,'unsubscribe')").bind(recipient.email.toLowerCase()).run();await env.DB.prepare("UPDATE email_campaign_recipients SET status='unsubscribed' WHERE tracking_token=?").bind(unsubscribeTrack[1]).run();}}
   catch{return new Response("We could not process your unsubscribe request. Please contact support.",{status:503,headers:{"content-type":"text/plain; charset=utf-8"}});}
   return new Response("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;background:#100819;color:#fff;font-family:Arial,sans-serif;padding:48px 20px;text-align:center'><h1 style='color:#ed6b4a'>You're unsubscribed</h1><p>You will no longer receive SETHIS email announcements at this address.</p></body></html>",{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
