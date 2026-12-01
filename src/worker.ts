@@ -544,7 +544,7 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
    const campaignId=id();
    await env.DB.prepare("INSERT INTO email_campaigns(id,name,subject,status,recipient_count,created_by) VALUES(?,?,?,'sending',?,?)").bind(campaignId,nameValue,subject,eligible.length,String(admin)).run();
    let accepted=0,failed=0;
-   const safeHtml=html.replace(/<script[\s\\S]*?<\/script>/gi,"").replace(/<iframe[\s\\S]*?<\/iframe>/gi,"").replace(/\son[a-z]+\s*=\s*(\"[^\"]*\"|'[^']*')/gi,"");\n   const sourceLink=safeHtml.match(/https:\/\/t\.me\/settlethisbot\?start=ref_([A-Za-z0-9_-]+)/i);
+   const safeHtml=html.replace(/<script[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi,"").replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi,"");
    const referralCode=sourceLink?.[1]?.toUpperCase()||null;
    for(const email of eligible){
     const token=crypto.randomUUID().replace(/-/g,"").slice(0,28);
