@@ -564,30 +564,45 @@ if(path==="/api/referrals"&&request.method==="GET"){const telegramId=await authe
   const admin=await editorialAdmin(request,env);if(!admin)return json({error:"A valid browser administrator session is required."},401);
   if(!env.RESEND_API_KEY)return json({error:"Email sending is not configured. Add RESEND_API_KEY to the SETHIS Cloudflare Worker secrets."},503);
   try{
-   const body=await request.json() as {name?:unknown;subject?:unknown;html?:unknown;recipients?:unknown};
+   const body=await request.json() as {name?:unknown;subject?:unknown;html?:unknown;recipients?:unknown;all_subscribed?:unknown};
    const nameValue=textField(body.name,120),subject=typeof body.subject==="string"?body.subject.trim().slice(0,180):"",html=typeof body.html==="string"?body.html:"";
+   const allSubscribed=body.all_subscribed===true;
    const recipients=Array.isArray(body.recipients)?Array.from(new Set(body.recipients.filter((x):x is string=>typeof x==="string").map(x=>x.trim().toLowerCase()).filter(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))):[];
-   if(nameValue.length<3||subject.length<3||html.length<200||html.length>180000||!recipients.length||recipients.length>30000)return json({error:"Enter a campaign name, subject, valid HTML template and between 1 and 30,000 recipient addresses."},400);
-   const suppressionRows=await env.DB.prepare("SELECT email FROM email_suppressions").all<{email:string}>();
-   const suppressed=new Set(suppressionRows.results.map(x=>x.email.toLowerCase()));
-   const contactRows=await env.DB.prepare("SELECT email FROM email_campaign_contacts WHERE unsubscribed=0").all<{email:string}>();
-   const allowed=new Set(contactRows.results.map(x=>x.email.toLowerCase()));
-   const eligible=recipients.filter(x=>allowed.has(x)&&!suppressed.has(x));
-   const rejected=recipients.length-eligible.length;
-   if(!eligible.length)return json({error:"No selected addresses are eligible. Only opted-in contacts stored in SETHIS D1 can receive campaigns; unsubscribed addresses remain suppressed."},400);
-   const safeHtml=html.replace(/<script[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi,"").replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi,"");
-   const campaignId=id();
-   await env.DB.prepare("INSERT INTO email_campaigns(id,name,subject,html_template,status,recipient_count,created_by) VALUES(?,?,?,?,'sending',?,?)").bind(campaignId,nameValue,subject,safeHtml,eligible.length,String(admin)).run();
-   const sourceLink=safeHtml.match(/https:\\/\\/t\\.me\\/settlethisbot\\?start=ref_([A-Za-z0-9_-]+)/i);
-   const referralCode=sourceLink?.[1]?.toUpperCase()||null;
-   for(let offset=0;offset<eligible.length;offset+=250){
-    const statements=eligible.slice(offset,offset+250).map(email=>{
-     const token=crypto.randomUUID().replace(/-/g,"").slice(0,28);
-     return env.DB.prepare("INSERT INTO email_campaign_recipients(id,campaign_id,email,tracking_token,referral_code,status) VALUES(?,?,?,?,?,'queued')").bind(id(),campaignId,email,token,referralCode);
-    });
-    await env.DB.batch(statements);
+   if(nameValue.length<3||subject.length<3||html.length<200||html.length>180000||(!allSubscribed&&!recipients.length)||recipients.length>30000)return json({error:"Enter a campaign name, subject, valid HTML template and select at least one opted-in contact."},400);
+   let eligible:string[]=[];
+   let eligibleCount=0;
+   let rejected=0;
+   if(allSubscribed){
+    const count=await env.DB.prepare("SELECT COUNT(*) AS total FROM email_campaign_contacts c WHERE c.unsubscribed=0 AND NOT EXISTS(SELECT 1 FROM email_suppressions s WHERE lower(s.email)=lower(c.email))").first<{total:number}>();
+    eligibleCount=Number(count?.total)||0;
+    if(!eligibleCount)return json({error:"There are no eligible opted-in contacts. Unsubscribed addresses remain suppressed."},400);
+   }else{
+    const suppressionRows=await env.DB.prepare("SELECT email FROM email_suppressions").all<{email:string}>();
+    const suppressed=new Set(suppressionRows.results.map(x=>x.email.toLowerCase()));
+    const contactRows=await env.DB.prepare("SELECT email FROM email_campaign_contacts WHERE unsubscribed=0").all<{email:string}>();
+    const allowed=new Set(contactRows.results.map(x=>x.email.toLowerCase()));
+    eligible=recipients.filter(x=>allowed.has(x)&&!suppressed.has(x));
+    eligibleCount=eligible.length;
+    rejected=recipients.length-eligibleCount;
+    if(!eligibleCount)return json({error:"No selected addresses are eligible. Only opted-in contacts stored in SETHIS D1 can receive campaigns; unsubscribed addresses remain suppressed."},400);
    }
-   return json({campaign_id:campaignId,queued:eligible.length,accepted:0,failed:0,excluded_or_unsubscribed:rejected,status:"sending",message:"Campaign safely queued in SETHIS D1. Delivery will continue automatically in small batches through Resend."});
+   const safeHtml=html.replace(/<script[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi,"").replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi,"");
+   const sourceLink=safeHtml.match(/https:\/\/t\.me\/settlethisbot\?start=ref_([A-Za-z0-9_-]+)/i);
+   const referralCode=sourceLink?.[1]?.toUpperCase()||null;
+   const campaignId=id();
+   await env.DB.prepare("INSERT INTO email_campaigns(id,name,subject,html_template,status,recipient_count,created_by) VALUES(?,?,?,?,'sending',?,?)").bind(campaignId,nameValue,subject,safeHtml,eligibleCount,String(admin)).run();
+   if(allSubscribed){
+    await env.DB.prepare("INSERT INTO email_campaign_recipients(id,campaign_id,email,tracking_token,referral_code,status) SELECT lower(hex(randomblob(16))),?,c.email,lower(hex(randomblob(14))),?,'queued' FROM email_campaign_contacts c WHERE c.unsubscribed=0 AND NOT EXISTS(SELECT 1 FROM email_suppressions s WHERE lower(s.email)=lower(c.email))").bind(campaignId,referralCode).run();
+   }else{
+    for(let offset=0;offset<eligible.length;offset+=500){
+     const statements=eligible.slice(offset,offset+500).map(email=>{
+      const token=crypto.randomUUID().replace(/-/g,"").slice(0,28);
+      return env.DB.prepare("INSERT INTO email_campaign_recipients(id,campaign_id,email,tracking_token,referral_code,status) VALUES(?,?,?,?,?,'queued')").bind(id(),campaignId,email,token,referralCode);
+     });
+     await env.DB.batch(statements);
+    }
+   }
+   return json({campaign_id:campaignId,queued:eligibleCount,accepted:0,failed:0,excluded_or_unsubscribed:rejected,status:"sending",message:"Campaign safely queued in SETHIS D1. Delivery will continue automatically in small batches through Resend."});
   }catch(error){console.error("email_campaign_queue_failed",error instanceof Error?error.message:String(error));return json({error:"The email campaign could not be queued. Check the campaign record and Worker logs before retrying."},503);}
  }
  const openTrack=path.match(/^\/e\/o\/([a-f0-9]{28})\.gif$/i);
