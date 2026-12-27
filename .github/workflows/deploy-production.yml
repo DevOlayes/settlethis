@@ -1,4 +1,4 @@
-name: Deploy SETHIS production
+name: Verify SETHIS production build
 on:
   push:
     branches:
@@ -7,10 +7,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: sethis-production-deploy
+  group: sethis-production-verification
   cancel-in-progress: true
 jobs:
-  deploy:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - name: Check out main
@@ -24,22 +24,16 @@ jobs:
         run: npm ci
       - name: Build application
         run: npm run build
-      - name: Inspect SETHIS production D1 database
-        run: |
-          npx wrangler d1 list --json > "$RUNNER_TEMP/d1-databases.json"
-          node --input-type=module -e '
-            import fs from "node:fs";
-            const raw = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-            const databases = Array.isArray(raw) ? raw : Array.isArray(raw.result) ? raw.result : [];
-            const matches = databases.filter((database) => database.name === "sethis-production");
-            console.log("SETHIS production D1 matches:", JSON.stringify(matches.map(({ name, uuid, id }) => ({ name, uuid: uuid ?? id }))));
-            if (matches.length !== 1) console.error("Expected exactly one sethis-production D1 database in the authenticated Cloudflare account; found " + matches.length + ".");
-          ' "$RUNNER_TEMP/d1-databases.json"
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: 459a45d4f74448c2fccbb241e5e96940
-      - name: Deploy Worker and static assets
-        run: npx wrangler deploy
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: 459a45d4f74448c2fccbb241e5e96940
+      - name: Run automated tests
+        run: npm test
+      - name: Validate production Worker bundle
+        run: npx wrangler deploy --dry-run --outdir worker-bundle
+      - name: Preserve production release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: sethis-production-bundle-${{ github.sha }}
+          path: |
+            dist/
+            worker-bundle/
+            wrangler.jsonc
+          retention-days: 3
