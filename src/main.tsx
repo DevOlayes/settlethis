@@ -1,7 +1,6 @@
 import React,{lazy,Suspense,useEffect,useState} from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
-import DeveloperCreditsPopup from "./DeveloperCreditsPopup";
 import BrandMark from "./BrandMark";
 import AdminPortal from "./Admin";
 const FootballRunner=lazy(()=>import("./FootballRunner"));
@@ -82,25 +81,6 @@ function Root(){
  if(isFootballRunner)return <Suspense fallback={<main className="telegram-app-loading"><div><h1>Preparing the pitch</h1><p>Loading Football Runner…</p></div></main>}><FootballRunner telegramUser={telegramUser!} onBack={()=>{window.location.href="/";}}/></Suspense>;
  return <App telegramUser={authStatus==="ready"?telegramUser:null}/>;
 }
-// Keep the creator popup in its own React root. It renders immediately and
-// stays independent of Telegram authentication, backend requests, and App state.
-const popupPath = window.location.pathname;
-const popupExcluded = popupPath === "/admin" || popupPath.startsWith("/admin/") ||
-  popupPath === "/support-desk" || popupPath === "/gift-box-preview" ||
-  popupPath === "/avatar-diagnostic" || popupPath === "/avatar-animation-test" ||
-  popupPath === "/football-runner-preview";
-
-if (!popupExcluded) {
-  const popupHost = document.createElement("div");
-  popupHost.id = "developer-credits-root";
-  document.body.appendChild(popupHost);
-  ReactDOM.createRoot(popupHost).render(
-    <React.StrictMode>
-      <DeveloperCreditsPopup />
-    </React.StrictMode>
-  );
-}
-
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <Root />
