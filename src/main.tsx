@@ -1,6 +1,7 @@
 import React,{lazy,Suspense,useEffect,useState} from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import DeveloperCreditsPopup from "./DeveloperCreditsPopup";
 import BrandMark from "./BrandMark";
 import AdminPortal from "./Admin";
 const FootballRunner=lazy(()=>import("./FootballRunner"));
@@ -81,4 +82,9 @@ function Root(){
  if(isFootballRunner)return <Suspense fallback={<main className="telegram-app-loading"><div><h1>Preparing the pitch</h1><p>Loading Football Runner…</p></div></main>}><FootballRunner telegramUser={telegramUser!} onBack={()=>{window.location.href="/";}}/></Suspense>;
  return <App telegramUser={authStatus==="ready"?telegramUser:null}/>;
 }
-ReactDOM.createRoot(document.getElementById("root")!).render(<React.StrictMode><Root/></React.StrictMode>);
+function RootWithDeveloperCredits(){
+ const path=window.location.pathname;
+ const excluded=path==="/admin"||path.startsWith("/admin/")||path==="/support-desk"||path==="/gift-box-preview"||path==="/avatar-diagnostic"||path==="/avatar-animation-test"||path==="/football-runner-preview";
+ return <><Root/>{!excluded&&<DeveloperCreditsPopup/>}</>;
+}
+ReactDOM.createRoot(document.getElementById("root")!).render(<React.StrictMode><RootWithDeveloperCredits/></React.StrictMode>);
