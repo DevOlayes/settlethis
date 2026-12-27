@@ -1,0 +1,146 @@
+.developer-credit-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(3, 8, 7, 0.76);
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+  animation: developer-credit-fade 180ms ease-out;
+}
+
+.developer-credit-card {
+  position: relative;
+  width: min(100%, 360px);
+  padding: 31px 25px 23px;
+  overflow: hidden;
+  text-align: center;
+  color: #f4f7f3;
+  background:
+    radial-gradient(ellipse at 50% -15%, rgba(37, 128, 83, 0.27), transparent 58%),
+    linear-gradient(150deg, rgba(21, 34, 29, 0.98), rgba(8, 16, 14, 0.99));
+  border: 1px solid rgba(196, 160, 91, 0.32);
+  border-radius: 23px;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.55), inset 0 1px rgba(255, 255, 255, 0.055);
+  animation: developer-credit-rise 240ms cubic-bezier(.2,.8,.2,1);
+}
+
+.developer-credit-card::before {
+  position: absolute;
+  top: 0;
+  left: 18%;
+  width: 64%;
+  height: 1px;
+  content: "";
+  background: linear-gradient(90deg, transparent, rgba(219, 183, 112, 0.8), transparent);
+}
+
+.developer-credit-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  color: rgba(239, 244, 239, 0.72);
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.developer-credit-icon {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 18px;
+  place-items: center;
+  color: #e4c17d;
+  background: linear-gradient(145deg, rgba(54, 118, 80, 0.42), rgba(15, 46, 32, 0.72));
+  border: 1px solid rgba(213, 177, 111, 0.35);
+  border-radius: 18px;
+  box-shadow: 0 8px 26px rgba(20, 105, 63, 0.18);
+}
+
+.developer-credit-kicker,
+.developer-credit-signoff {
+  display: block;
+  color: #c9a96d;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.19em;
+}
+
+.developer-credit-card h2 {
+  margin: 10px 0 9px;
+  color: #f7f8f4;
+  font-size: clamp(25px, 7vw, 29px);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+}
+
+.developer-credit-card p {
+  max-width: 285px;
+  margin: 0 auto;
+  color: rgba(226, 234, 226, 0.76);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.developer-credit-card p strong {
+  color: #e7c784;
+  font-weight: 750;
+}
+
+.developer-credit-contact {
+  display: flex;
+  min-height: 47px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 22px;
+  color: #08130d;
+  background: linear-gradient(105deg, #d9bd7c, #b9d4a9 52%, #77b88a);
+  border: 1px solid rgba(241, 218, 164, 0.72);
+  border-radius: 13px;
+  font-size: 12px;
+  font-weight: 850;
+  text-decoration: none;
+  box-shadow: 0 8px 25px rgba(77, 150, 96, 0.16);
+  transition: transform 160ms ease, filter 160ms ease;
+}
+
+.developer-credit-contact:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.developer-credit-signoff {
+  margin-top: 20px;
+  color: rgba(205, 190, 155, 0.58);
+  font-size: 8px;
+  letter-spacing: 0.2em;
+}
+
+@keyframes developer-credit-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes developer-credit-rise {
+  from { opacity: 0; transform: translateY(9px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 380px) {
+  .developer-credit-card { padding: 28px 20px 21px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .developer-credit-backdrop,
+  .developer-credit-card { animation: none; }
+  .developer-credit-contact { transition: none; }
+}
