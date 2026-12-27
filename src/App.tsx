@@ -306,7 +306,7 @@ const refreshTasks=()=>{const initData=window.Telegram?.WebApp?.initData;if(!tel
       {onboardingError&&<p className="onboarding-error">{onboardingError}</p>}
     </section></div>}
     
-    <DeveloperCreditsPopup blocked={onboardingOpen || onboardingLoading || adBusy || adClaimBusy || rewardCelebration !== null || activeGame !== null}/>
+    <DeveloperCreditsPopup/>
     {rewardCelebration&&<RewardCelebration reward={rewardCelebration} onClose={()=>setRewardCelebration(null)}/>}
      {notice && <div className="toast">{notice}</div>}
     {activeGame===null&&<footer className="site-footer"><Brand/><span>Football games. Big challenges. Bragging rights.</span><div className="footer-links"><button onClick={() => setInfoPage("How it works")}>How it works</button><button onClick={() => setInfoPage("Customer support")}>Customer support</button><button onClick={() => setInfoPage("Terms & conditions")}>Terms &amp; conditions</button><button onClick={replayOnboarding}>Replay onboarding</button></div><small>SETHIS · FOOTBALL GAMES</small></footer>}
