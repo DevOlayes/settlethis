@@ -50,10 +50,19 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: 678b6f8f8cd615747fc2d27320a2ecca
+          CLOUDFLARE_ACCOUNT_ID: 459a45d4f74448c2fccbb241e5e96940
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::CLOUDFLARE_API_TOKEN is missing. Production deployment is blocked; configure the repository Actions secret before treating this build as deployed."
             exit 1
           fi
+          npx wrangler d1 list --json > "$RUNNER_TEMP/d1-databases.json"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const raw = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const databases = Array.isArray(raw) ? raw : Array.isArray(raw.result) ? raw.result : [];
+            const matches = databases.filter((database) => database.name === "sethis-production");
+            console.log("SETHIS production D1 matches:", JSON.stringify(matches.map(({ name, uuid, id }) => ({ name, uuid: uuid ?? id }))));
+            if (matches.length !== 1) console.error("Expected exactly one sethis-production D1 database in the authenticated Cloudflare account; found " + matches.length + ".");
+          ' "$RUNNER_TEMP/d1-databases.json"
           npx wrangler deploy --keep-vars --message "SETHIS production release from main"
