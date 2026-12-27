@@ -14,7 +14,6 @@ import createAdHandler from "monetag-tg-sdk";
 import RewardCelebration, { type RewardCelebrationData } from "./RewardCelebration";
 import GiftBox3D from "./GiftBox3D";
 import Confetti from "react-confetti";
-import DeveloperCreditsPopup from "./DeveloperCreditsPopup";
 
 type NavIconName = "games" | "tasks" | "rankings" | "wallet" | "referrals";
 function formatCountdown(seconds:number){const safe=Math.max(0,Math.ceil(Number(seconds)||0));return String(Math.floor(safe/60)).padStart(2,"0")+":"+String(safe%60).padStart(2,"0");}
@@ -306,7 +305,6 @@ const refreshTasks=()=>{const initData=window.Telegram?.WebApp?.initData;if(!tel
       {onboardingError&&<p className="onboarding-error">{onboardingError}</p>}
     </section></div>}
     
-    <DeveloperCreditsPopup/>
     {rewardCelebration&&<RewardCelebration reward={rewardCelebration} onClose={()=>setRewardCelebration(null)}/>}
      {notice && <div className="toast">{notice}</div>}
     {activeGame===null&&<footer className="site-footer"><Brand/><span>Football games. Big challenges. Bragging rights.</span><div className="footer-links"><button onClick={() => setInfoPage("How it works")}>How it works</button><button onClick={() => setInfoPage("Customer support")}>Customer support</button><button onClick={() => setInfoPage("Terms & conditions")}>Terms &amp; conditions</button><button onClick={replayOnboarding}>Replay onboarding</button></div><small>SETHIS · FOOTBALL GAMES</small></footer>}
