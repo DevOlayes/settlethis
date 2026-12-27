@@ -4,67 +4,10 @@ import "./DeveloperCreditsPopup.css";
 
 const DEVELOPER_HANDLE = "@dondeev";
 const TELEGRAM_CONTACT_URL = "https://t.me/dondeev";
-const ACTIVE_USE_DELAY_MS = 20_000;
-const TICK_MS = 250;
 
-type DeveloperCreditsPopupProps = { blocked?: boolean };
-
-function hasVisibleBlockingDialog() {
-  return Array.from(document.querySelectorAll(".overlay, [role='dialog'], .modal")).some((element) => {
-    if (element.closest(".developer-credit-backdrop")) return false;
-    const style = window.getComputedStyle(element);
-    return style.display !== "none" && style.visibility !== "hidden" && element.getClientRects().length > 0;
-  });
-}
-
-export default function DeveloperCreditsPopup({ blocked = false }: DeveloperCreditsPopupProps) {
-  const [open, setOpen] = useState(false);
-  const elapsed = useRef(0);
-  const lastTick = useRef<number | null>(null);
-  const shownThisVisit = useRef(false);
+export default function DeveloperCreditsPopup() {
+  const [open, setOpen] = useState(true);
   const closeButton = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    lastTick.current = performance.now();
-
-    const timer = window.setInterval(() => {
-      const now = performance.now();
-      const previous = lastTick.current;
-      lastTick.current = now;
-
-      if (shownThisVisit.current) return;
-
-      const canCount =
-        document.visibilityState === "visible" &&
-        !blocked &&
-        !hasVisibleBlockingDialog();
-
-      if (!canCount || previous === null) return;
-
-      elapsed.current += Math.max(0, now - previous);
-      if (elapsed.current >= ACTIVE_USE_DELAY_MS) {
-        shownThisVisit.current = true;
-        setOpen(true);
-      }
-    }, TICK_MS);
-
-    const resetClock = () => {
-      lastTick.current = performance.now();
-    };
-
-    document.addEventListener("visibilitychange", resetClock);
-    window.addEventListener("focus", resetClock);
-    window.addEventListener("blur", resetClock);
-    window.addEventListener("pageshow", resetClock);
-
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", resetClock);
-      window.removeEventListener("focus", resetClock);
-      window.removeEventListener("blur", resetClock);
-      window.removeEventListener("pageshow", resetClock);
-    };
-  }, [blocked]);
 
   useEffect(() => {
     if (!open) return;
@@ -80,14 +23,13 @@ export default function DeveloperCreditsPopup({ blocked = false }: DeveloperCred
   if (!open) return null;
 
   return (
-    <div className="developer-credit-backdrop" onClick={() => setOpen(false)}>
+    <div className="developer-credit-backdrop">
       <section
         className="developer-credit-card"
         role="dialog"
         aria-modal="true"
         aria-labelledby="developer-credit-title"
         aria-describedby="developer-credit-description"
-        onClick={(event) => event.stopPropagation()}
       >
         <button
           ref={closeButton}
