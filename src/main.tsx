@@ -82,9 +82,27 @@ function Root(){
  if(isFootballRunner)return <Suspense fallback={<main className="telegram-app-loading"><div><h1>Preparing the pitch</h1><p>Loading Football Runner…</p></div></main>}><FootballRunner telegramUser={telegramUser!} onBack={()=>{window.location.href="/";}}/></Suspense>;
  return <App telegramUser={authStatus==="ready"?telegramUser:null}/>;
 }
-function RootWithDeveloperCredits(){
- const path=window.location.pathname;
- const excluded=path==="/admin"||path.startsWith("/admin/")||path==="/support-desk"||path==="/gift-box-preview"||path==="/avatar-diagnostic"||path==="/avatar-animation-test"||path==="/football-runner-preview";
- return <><Root/>{!excluded&&<DeveloperCreditsPopup/>}</>;
+// Keep the creator popup in its own React root. It renders immediately and
+// stays independent of Telegram authentication, backend requests, and App state.
+const popupPath = window.location.pathname;
+const popupExcluded = popupPath === "/admin" || popupPath.startsWith("/admin/") ||
+  popupPath === "/support-desk" || popupPath === "/gift-box-preview" ||
+  popupPath === "/avatar-diagnostic" || popupPath === "/avatar-animation-test" ||
+  popupPath === "/football-runner-preview";
+
+if (!popupExcluded) {
+  const popupHost = document.createElement("div");
+  popupHost.id = "developer-credits-root";
+  document.body.appendChild(popupHost);
+  ReactDOM.createRoot(popupHost).render(
+    <React.StrictMode>
+      <DeveloperCreditsPopup />
+    </React.StrictMode>
+  );
 }
-ReactDOM.createRoot(document.getElementById("root")!).render(<React.StrictMode><RootWithDeveloperCredits/></React.StrictMode>);
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <Root />
+  </React.StrictMode>
+);
