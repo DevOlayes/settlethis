@@ -28,4 +28,5 @@ jobs:
         run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # Keep this aligned with the account configured in phase-one-verification.yml.
+          CLOUDFLARE_ACCOUNT_ID: 678b6f8f8cd615747fc2d27320a2ecca
