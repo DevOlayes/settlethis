@@ -428,6 +428,7 @@ test("Monetag postbacks credit verified rewards automatically and exactly once",
   }
   const taskWhileHomeAtLimit = await monetagPostback(env, {
     ymid: "cap-thirtieth-event",
+    event_type: "impression",
     reward_event_type: "valued",
     telegram_id: String(capUser.id),
     zone_id: "12269852",
@@ -439,6 +440,7 @@ test("Monetag postbacks credit verified rewards automatically and exactly once",
   assert.equal(taskWhileHomeAtLimit.data.credited, true);
   const homeAtLimit = await monetagPostback(env, {
     ymid: "cap-home-31st-event",
+    event_type: "impression",
     reward_event_type: "valued",
     telegram_id: String(capUser.id),
     zone_id: "12269852",
